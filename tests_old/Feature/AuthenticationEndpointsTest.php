@@ -1,56 +1,5 @@
 <?php
 
-<?php
-
-namespace Tests\Feature;
-
-use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
-use Illuminate\Support\Facades\Password;
-use Illuminate\Auth\Events\PasswordReset;
-use Illuminate\Support\Facades\Event;
-use Tests\TestCase;
-
-class AuthenticationEndpointsTest extends TestCase
-{
-    use RefreshDatabase;
-
-    public function test_user_can_register_with_valid_credentials(): void
-    {
-        // ARRANGE
-        $data = [
-            'email' => 'newuser@example.com',
-            'password' => 'password123',
-            'firstName' => 'John',
-            'lastName' => 'Doe',
-            'agreedToTerms' => true,
-            'agreedToMarketing' => true
-        ];
-
-        // ACT
-        $response = $this->postJson('/api/v1/auth/register', $data);
-
-        // ASSERT
-        $response->assertStatus(201);
-        $response->assertJsonStructure([
-            'token',
-            'user_email'
-        ]);
-
-        // Check that user was created in the database
-        $this->assertDatabaseHas('users', [
-            'email' => 'newuser@example.com'
-        ]);
-    }
-
-    public function test_system_rejects_duplicate_email_addresses(): void
-    {
-        // ARRANGE
-        User::factory()->create(['email' => 'existing@example.com']);
-<?php
-
 namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
