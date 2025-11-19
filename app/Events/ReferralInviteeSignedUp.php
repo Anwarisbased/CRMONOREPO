@@ -15,29 +15,19 @@ class ReferralInviteeSignedUp
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
-    public $referrer;
-    public $invitee;
-    public $referralCode;
+    public User $referrer;
+    public User $invitee;
 
-    /**
-     * Create a new event instance.
-     */
-    public function __construct(User $referrer, User $invitee, string $referralCode)
+    public function __construct(User $referrer, User $invitee)
     {
         $this->referrer = $referrer;
         $this->invitee = $invitee;
-        $this->referralCode = $referralCode;
     }
 
-    /**
-     * Get the channels the event should broadcast on.
-     *
-     * @return array<int, \Illuminate\Broadcasting\Channel>
-     */
     public function broadcastOn(): array
     {
         return [
-            new PrivateChannel('user.' . $this->referrer->id),
+            new PrivateChannel('channel-name'),
         ];
     }
 }

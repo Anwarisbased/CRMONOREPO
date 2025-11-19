@@ -2,38 +2,30 @@
 
 namespace App\Http\Requests\Api;
 
-use App\Commands\UpdateProfileCommand;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateProfileRequest extends FormRequest
 {
-    public function authorize(): bool
-    {
-        return true;
+    public function authorize(): bool 
+    { 
+        return true; 
     }
 
     public function rules(): array
     {
         return [
-            'firstName' => 'sometimes|string|max:255',
-            'lastName' => 'sometimes|string|max:255',
-            'phone' => 'sometimes|string|max:20',
-            'shippingAddress' => 'sometimes|array',
-            'shippingAddress.firstName' => 'sometimes|string|max:255',
-            'shippingAddress.lastName' => 'sometimes|string|max:255',
-            'shippingAddress.address1' => 'sometimes|string|max:255',
-            'shippingAddress.city' => 'sometimes|string|max:255',
-            'shippingAddress.state' => 'sometimes|string|max:255',
-            'shippingAddress.postcode' => 'sometimes|string|max:255',
-            'custom_fields' => 'sometimes|array',
+            'first_name' => ['sometimes', 'required', 'string', 'max:255'],
+            'last_name' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'phone_number' => ['sometimes', 'nullable', 'string', 'max:20'],
+            'date_of_birth' => ['sometimes', 'nullable', 'date'],
+            'shipping_first_name' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'shipping_last_name' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'shipping_address_1' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'shipping_address_2' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'shipping_city' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'shipping_state' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'shipping_postcode' => ['sometimes', 'nullable', 'string', 'max:20'],
+            'shipping_country' => ['sometimes', 'nullable', 'string', 'max:100'],
         ];
-    }
-
-    public function toCommand(): UpdateProfileCommand
-    {
-        return new UpdateProfileCommand(
-            $this->user()->id,
-            $this->validated()
-        );
     }
 }

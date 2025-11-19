@@ -1,4 +1,4 @@
-## Frontend Component Architecture for Next.js PWA
+2## Frontend Component Architecture for Next.js PWA
 
 **Document Version:** 1.0  
 **Status:** Draft  

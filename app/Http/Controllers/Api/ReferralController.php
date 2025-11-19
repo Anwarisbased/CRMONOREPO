@@ -3,13 +3,14 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\GetNudgeOptionsRequest;
 use App\Http\Requests\ProcessReferralRequest;
 use App\Models\User;
+use App\Models\Referral;
 use App\Services\ReferralService;
 use App\Services\ReferralNudgeService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Referral Controller
@@ -45,10 +46,13 @@ class ReferralController extends Controller
         return response()->json($referralData, 200);
     }
     
-    public function getNudgeOptions(GetNudgeOptionsRequest $request): JsonResponse
+    public function nudgeReferral(Referral $referral): JsonResponse
     {
-        $options = $this->nudgeService->getNudgeOptions($request->user(), \App\Domain\ValueObjects\EmailAddress::fromString($request->validated()['email']));
-        return response()->json($options, 200);
+        Gate::authorize('nudge', $referral);
+        
+        $nudgeData = $this->nudgeService->generateNudgeMessage($referral);
+        
+        return response()->json($nudgeData, 200);
     }
     
     public function processReferral(ProcessReferralRequest $request): JsonResponse

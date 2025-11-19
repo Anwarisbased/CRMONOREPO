@@ -22,24 +22,17 @@ class RedemptionController extends Controller
         $user = $request->user();
         $productId = $request->input('product_id');
         $shippingDetails = $request->input('shipping_details');
+        
+        // Debug logging
+        \Log::info('RedemptionController.redeem', [
+            'user_id' => $user->id,
+            'product_id' => $productId,
+            'user_points_balance' => $user->points_balance
+        ]);
 
-        try {
-            $order = $this->redemptionService->processRedemption($user, $productId, $shippingDetails);
-            
-            // Transform the order model to OrderData object
-            $orderData = OrderData::fromModel($order);
-            
-            return response()->json($orderData, 200);
-        } catch (\Exception $e) {
-            // Extract a proper HTTP status code - default to 400 if not a valid status code
-            $exceptionCode = $e->getCode();
-            $httpStatusCode = is_int($exceptionCode) && $exceptionCode >= 100 && $exceptionCode < 600 
-                ? $exceptionCode 
-                : 400;
-                
-            return response()->json([
-                'message' => $e->getMessage()
-            ], $httpStatusCode);
-        }
+        $order = $this->redemptionService->processRedemption($user, $productId, $shippingDetails);
+
+        // Return the newly created order wrapped in an OrderData object
+        return OrderData::from($order);
     }
 }

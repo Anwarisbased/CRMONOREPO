@@ -2,6 +2,8 @@
 
 namespace App\Events;
 
+use App\Models\Product;
+use App\Models\User;
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PresenceChannel;
@@ -14,15 +16,11 @@ class FirstProductScanned
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
-    public array $context;
-
-    /**
-     * Create a new event instance.
-     */
-    public function __construct(array $context)
-    {
-        $this->context = $context;
-    }
+    public function __construct(
+        public readonly User $user,
+        public readonly Product $product,
+        public readonly int $pointsAwarded
+    ) {}
 
     /**
      * Get the channels the event should broadcast on.

@@ -57,6 +57,12 @@ return [
             'channels' => explode(',', (string) env('LOG_STACK', 'single')),
             'ignore_exceptions' => false,
         ],
+        
+        'production_stack' => [
+            'driver' => 'stack',
+            'channels' => ['single', 'papertrail'], // Send to both local file and external service
+            'ignore_exceptions' => false,
+        ],
 
         'single' => [
             'driver' => 'single',

@@ -1,0 +1,60 @@
+{
+  "pack": {
+    "include": [
+      "app/**/*.php",
+      "app/**/*.blade.php",
+      "config/*.php", 
+      "database/migrations/*.php",
+      "routes/*.php",
+      "composer.json",
+      "composer.lock",
+      "*.php", 
+      "laravel-vertical-slices/*.md",
+      "IMPLEMENTATION_PLAN.md",
+      "LARAVEL_ARCHITECTURE_APPROACH.md",
+      "LARAVEL_DEVELOPMENT_GUIDELINES.md",
+      "STANDARD_DEVELOPMENT_PATTERNS.md",
+      ".env.example",
+      "artisan",
+      "api.http",
+      "docs/*.md",
+      "data_taxonomy.md"
+    ],
+    "exclude": [
+      "**/vendor/**/*",
+      "**/node_modules/**/*",
+      "**/public/**/*",
+      "**/storage/**/*",
+      "**/bootstrap/cache/**/*",
+      "**/.sail/**/*",
+      "**/.git/**/*",
+      "**/*.log",
+      "**/.env",
+      "repomix.config.json",
+      "repomix-output.xml",
+      "oldcodebase-repomix-output.xml",
+      "laravel-vertical-slices/12-testing-strategy.md",
+      "laravel-vertical-slices/11-infrastructure-operations.md",
+      "laravel-vertical-slices/11-rules-engine.md",
+      "laravel-vertical-slices/10-events-notifications.md",
+      "laravel-vertical-slices/10-event-notification-system.md",
+      "laravel-vertical-slices/08-dashboard-analytics.md",
+      "laravel-vertical-slices/07-order-management.md",
+      "laravel-vertical-slices/06-reward-catalog.md",
+      "laravel-vertical-slices/05-gamification-engine.md",
+      "app/Filament/**/*",
+      "**/tests/**/*",
+      "**/docs/**/*",
+      "**/frontend/**/*",
+      "**/database/seeders/**/*",
+      "**/database/factories/**/*"
+    ],
+    "sortByGitChangeCount": true
+  },
+  "output": {
+    "filePath": "./repomix-output-optimized.xml",
+    "fileHeader": "This file is a merged representation of the most important context from the CannaRewards API codebase, optimized for AI consumption.",
+    "maxSize": 500000,
+    "enableComments": true
+  }
+}

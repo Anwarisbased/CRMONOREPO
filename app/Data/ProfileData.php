@@ -68,9 +68,18 @@ class ProfileData extends Data
                 lastName: $user->last_name,
                 phoneNumber: $user->phone_number,
                 referralCode: $user->referral_code,
-                shippingAddress: $user->shipping_address,
+                shippingAddress: [
+                    'first_name' => $user->shipping_first_name,
+                    'last_name' => $user->shipping_last_name,
+                    'address_1' => $user->shipping_address_1,
+                    'address_2' => $user->shipping_address_2,
+                    'city' => $user->shipping_city,
+                    'state' => $user->shipping_state,
+                    'postcode' => $user->shipping_postcode,
+                    'country' => $user->shipping_country,
+                ],
                 unlockedAchievementKeys: $user->unlocked_achievement_keys ?: [],
-                customFields: $user->meta ?: [],
+                customFields: null,
             );
         } catch (\Throwable $e) {
             throw new \App\Exceptions\DataTransformationException(

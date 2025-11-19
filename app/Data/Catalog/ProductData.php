@@ -7,6 +7,8 @@ use Spatie\LaravelData\Attributes\MapName;
 use Spatie\LaravelData\Attributes\Validation;
 use Spatie\LaravelData\Mappers\SnakeCaseMapper;
 use App\Data\Catalog\CategoryData;
+use App\Data\Catalog\ProductVariantData;
+use App\Data\Catalog\EligibilityData;
 
 #[MapName(SnakeCaseMapper::class)]
 class ProductData extends Data
@@ -78,6 +80,9 @@ class ProductData extends Data
         #[Validation(['array'])]
         public ?array $metaData = [],
         public ?EligibilityData $eligibility = null,
+        /** @var ProductVariantData[] */
+        #[Validation(['array'])]
+        public array $variants = [],
     ) {
     }
 
@@ -113,6 +118,9 @@ class ProductData extends Data
                 updatedAt: $product->updated_at,
                 metaData: $product->meta_data ?? [],
                 eligibility: $product->eligibility ? EligibilityData::fromArray($product->eligibility) : null,
+                variants: $product->relationLoaded('variants')
+                    ? $product->variants->map(fn($v) => ProductVariantData::fromModel($v))->toArray()
+                    : [],
             );
         } catch (\Throwable $e) {
             throw new \App\Exceptions\DataTransformationException(

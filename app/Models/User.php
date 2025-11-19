@@ -4,22 +4,25 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Laravel\Sanctum\HasApiTokens; // <--- ADD THIS LINE
+use Laravel\Sanctum\HasApiTokens;
 use Illuminate\Support\Facades\App;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class User extends Authenticatable implements FilamentUser
 {
     public function canAccessPanel(Panel $panel): bool
     {
-        return $this->is_admin;
+        return $this->is_admin && $this->deleted_at === null;
     }
     
     /** @use HasFactory<\Database\Factories\UserFactory> */
-    use HasApiTokens, HasFactory, Notifiable; // <--- ADD HasApiTokens HERE
+    use HasApiTokens, HasFactory, Notifiable, SoftDeletes; // <--- ADD HasApiTokens HERE
 
     /**
      * The attributes that are mass assignable.
@@ -28,12 +31,21 @@ class User extends Authenticatable implements FilamentUser
      */
     protected $fillable = [
         'name',
+        'first_name',
+        'last_name',
         'email',
+        'email_verified_at',
         'password',
-        'referral_code',
-        'meta',
+        'phone_number',
+        'date_of_birth',
+        'points_balance',
         'lifetime_points',
         'current_rank_key',
+        'referral_code',
+        'referred_by_user_id',
+        'is_admin',
+        'remember_token',
+        'meta',
     ];
 
     /**
@@ -56,66 +68,28 @@ class User extends Authenticatable implements FilamentUser
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
-            'referral_code' => 'string',
-            'meta' => 'array',
-            'is_admin' => 'boolean',
+            'date_of_birth' => 'date',
+            'points_balance' => 'integer',
             'lifetime_points' => 'integer',
+            'is_admin' => 'boolean',
+            'referred_by_user_id' => 'integer',
+            'meta' => 'array',
         ];
+    }
+    
+    public function rank()
+    {
+        return $this->belongsTo(Rank::class, 'current_rank_key', 'key');
+    }
+    
+    public function referredBy()
+    {
+        return $this->belongsTo(User::class, 'referred_by_user_id');
     }
     
     public function referrals()
     {
         return $this->hasMany(Referral::class, 'referrer_user_id');
-    }
-    
-    public function referredBy()
-    {
-        return $this->hasOne(Referral::class, 'invitee_user_id');
-    }
-    
-    public function getReferralCodeAttribute()
-    {
-        if (!empty($this->attributes['referral_code'])) {
-            return $this->attributes['referral_code'];
-        }
-        
-        return $this->generateReferralCode();
-    }
-    
-    protected function generateReferralCode()
-    {
-        // Generate unique referral code
-        $code = null;
-        $attempts = 0;
-        $maxAttempts = 10; // Prevent infinite loop
-        
-        while (!$code && $attempts < $maxAttempts) {
-            $baseCode = !empty($this->name) ? substr($this->name, 0, 4) : 'USER';
-            $baseCode = strtoupper(preg_replace('/[^a-zA-Z0-9]/', '', $baseCode));
-            $uniquePart = strtoupper(\Illuminate\Support\Str::random(4));
-            $potentialCode = $baseCode . $uniquePart;
-            
-            if (!static::where('referral_code', $potentialCode)->exists()) {
-                $code = $potentialCode;
-            }
-            
-            $attempts++;
-        }
-        
-        // Fallback to random code generation if name-based fails
-        if (!$code) {
-            do {
-                $code = strtoupper(\Illuminate\Support\Str::random(8));
-            } while (static::where('referral_code', $code)->exists());
-        }
-        
-        $this->referral_code = $code;
-        $this->save();
-        
-        // Cache the referral code for quick lookups
-        \Illuminate\Support\Facades\Cache::put("referral_code_{$code}", $this, 3600);
-        
-        return $code;
     }
     
     /**
@@ -125,59 +99,20 @@ class User extends Authenticatable implements FilamentUser
     {
         parent::boot();
         
-        // Generate referral code after creating a user if one doesn't exist
+        // Dispatch UserCreated event when user is created
         static::created(function ($user) {
-            $user->ensureReferralCode();
-        });
-        
-        // Also ensure referral code on update if it doesn't exist yet
-        static::updated(function ($user) {
-            if (empty($user->meta['_canna_referral_code'] ?? null)) {
-                $user->ensureReferralCode();
-            }
+            event(new \App\Events\UserCreated($user, null));
         });
     }
     
     /**
-     * User's current rank relationship
+     * User's achievements relationship with progress
      */
-    public function rank()
+    public function achievements()
     {
-        return $this->belongsTo(Rank::class, 'current_rank_key', 'key');
-    }
-    
-    /**
-     * Get the current rank attribute
-     */
-    public function getCurrentRankAttribute()
-    {
-        return $this->rank;
-    }
-    
-    /**
-     * Get the next rank attribute
-     */
-    public function getNextRankAttribute()
-    {
-        $currentRank = $this->rank;
-        if (!$currentRank) {
-            return null;
-        }
-        
-        return Rank::where('points_required', '>', $currentRank->points_required)
-            ->orderBy('points_required')
-            ->first();
-    }
-    
-    /**
-     * Ensure the user has a referral code
-     */
-    public function ensureReferralCode(): void
-    {
-        if (empty($this->meta['_canna_referral_code'] ?? null)) {
-            $referralService = App::make(\App\Services\ReferralService::class);
-            $referralService->generate_code_for_new_user(\App\Domain\ValueObjects\UserId::fromInt($this->id), $this->name ?: 'User');
-        }
+        return $this->belongsToMany(Achievement::class, 'user_achievements', 'user_id', 'achievement_key')
+                    ->withPivot('trigger_count', 'unlocked_at')
+                    ->withTimestamps();
     }
     
     /**
@@ -207,7 +142,7 @@ class User extends Authenticatable implements FilamentUser
      */
     public function getPointsBalanceAttribute(): int
     {
-        return $this->meta[\App\Domain\MetaKeys::POINTS_BALANCE] ?? 0;
+        return $this->points_balance ?? 0;
     }
     
     /**
@@ -216,5 +151,60 @@ class User extends Authenticatable implements FilamentUser
     public function claimedRewardCodes()
     {
         return $this->hasMany(RewardCode::class);
+    }
+    
+    /**
+     * User's action logs relationship
+     */
+    public function actionLogs()
+    {
+        return $this->hasMany(ActionLog::class, 'user_id', 'id');
+    }
+    
+    /**
+     * Get the user's notification preferences
+     */
+    public function notificationPreferences(): HasMany
+    {
+        return $this->hasMany(NotificationPreference::class);
+    }
+
+    /**
+     * Get the user's saved addresses.
+     */
+    public function addresses(): HasMany
+    {
+        return $this->hasMany(UserAddress::class);
+    }
+
+    /**
+     * Get the user's default address.
+     */
+    public function defaultAddress(): HasOne
+    {
+        return $this->hasOne(UserAddress::class)->where('is_default', true);
+    }
+
+    /**
+     * Get the user's active cart.
+     * Returns the most recent cart for this user. Assumes that only one active cart
+     * should exist per user at any given time, with older carts considered inactive.
+     */
+    public function cart(): HasOne
+    {
+        return $this->hasOne(Cart::class)->latest();
+    }
+
+    /**
+     * Helper method to check if user prefers a specific notification type via a specific channel
+     */
+    public function prefersNotification(string $type, string $channel): bool
+    {
+        $preference = $this->notificationPreferences->firstWhere('type', $type);
+        // Default to true if no specific preference is set by the user
+        if (!$preference) {
+            return true;
+        }
+        return $preference->{"{$channel}_enabled"} ?? false;
     }
 }

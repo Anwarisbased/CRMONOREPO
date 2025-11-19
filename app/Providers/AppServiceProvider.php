@@ -13,28 +13,24 @@ class AppServiceProvider extends ServiceProvider
         // Most services will use Laravel's automatic dependency injection
         // Only register services that need special handling
         
-        // Register repositories as singletons (these can be needed for performance)
-        $this->app->singleton(\App\Repositories\UserRepository::class);
-        $this->app->singleton(\App\Repositories\ProductRepository::class);
-        $this->app->singleton(\App\Repositories\RewardCodeRepository::class);
-        $this->app->singleton(\App\Repositories\ActionLogRepository::class);
-        $this->app->singleton(\App\Repositories\AchievementRepository::class);
-        $this->app->singleton(\App\Repositories\OrderRepository::class);
-        $this->app->singleton(\App\Repositories\CustomFieldRepository::class);
-        
         // Register services that have complex constructors
         $this->app->singleton(EconomyService::class, function ($app) {
-            return EconomyService::createWithDependencies($app);
+            return new EconomyService(
+                $app->make(\App\Services\RankService::class),
+                $app->make(\App\Services\ContextBuilderService::class)
+            );
         });
         
         $this->app->singleton(UserService::class, function ($app) {
             return new UserService(
-                $app, // ContainerInterface
                 [], // Empty policy_map for now
                 $app->make(\App\Services\RankService::class),
-                $app->make(\App\Repositories\CustomFieldRepository::class),
-                $app->make(\App\Repositories\UserRepository::class),
-                $app->make(\App\Services\DataCachingService::class)
+                $app->make(\App\Services\DataCachingService::class),
+                $app->make(\App\Services\CDPService::class),
+                $app->make(\App\Services\ReferralService::class),
+                $app->make(\App\Settings\GeneralSettings::class),
+                $app->make(\App\Services\ActionLogService::class),
+                $app->make(\App\Repositories\RegistrationTokenRepository::class)
             );
         });
         
@@ -45,5 +41,13 @@ class AppServiceProvider extends ServiceProvider
     {
         // Event listeners are registered via EventServiceProvider
         // This approach uses Laravel's native event system
+        
+        // Horizon Authorization (only if Horizon is installed)
+        if (class_exists(\Laravel\Horizon\Horizon::class)) {
+            \Laravel\Horizon\Horizon::auth(function ($request) {
+                // Only allow admin users to access Horizon
+                return optional($request->user())->is_admin === true;
+            });
+        }
     }
 }

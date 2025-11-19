@@ -2,22 +2,21 @@
 
 namespace App\Listeners;
 
-use App\Commands\GrantPointsCommand;
-use App\Domain\ValueObjects\UserId;
-use App\Services\GrantPointsCommandHandler;
+use App\Events\PointsToBeGranted;
+use App\Models\User;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Queue\InteractsWithQueue;
 
 class PointsToBeGrantedListener
 {
-    private GrantPointsCommandHandler $grantPointsHandler;
+    private \App\Services\EconomyService $economyService;
 
     /**
      * Create the event listener.
      */
-    public function __construct(GrantPointsCommandHandler $grantPointsHandler)
+    public function __construct(\App\Services\EconomyService $economyService)
     {
-        $this->grantPointsHandler = $grantPointsHandler;
+        $this->economyService = $economyService;
     }
 
     /**
@@ -28,13 +27,10 @@ class PointsToBeGrantedListener
         $payload = $event->payload;
         
         if (isset($payload['user_id'], $payload['points'], $payload['description'])) {
-            $command = new GrantPointsCommand(
-                UserId::fromInt((int) $payload['user_id']),
-                \App\Domain\ValueObjects\Points::fromInt((int) $payload['points']),
-                (string) $payload['description']
-            );
-            // REFACTOR: Directly call the handler for a cleaner data flow.
-            $this->grantPointsHandler->handle($command);
+            $user = User::find($payload['user_id']);
+            if ($user) {
+                $this->economyService->grantPoints($user, (int) $payload['points'], (string) $payload['description']);
+            }
         }
     }
 }

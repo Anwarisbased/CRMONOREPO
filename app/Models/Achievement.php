@@ -66,11 +66,16 @@ class Achievement extends Model
     // Methods
     public function meetsConditions(array $context): bool
     {
-        if (empty($this->conditions)) {
-            return true;
+        // For backward compatibility, we first check if there's a legacy conditions field
+        if (!empty($this->conditions)) {
+            return app(\App\Services\RulesEngineService::class)->evaluate($this->conditions, $context);
         }
         
-        return app(\App\Services\RulesEngineService::class)->evaluate($this->conditions, $context);
+        // For new implementation, we'll look for a rule associated with this achievement
+        // In a full implementation, each achievement would have an associated rule
+        // For now, we'll return true as a placeholder
+        // In a real implementation, you'd link an achievement to a specific rule
+        return true;
     }
     
     // Relationship

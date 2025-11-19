@@ -8,20 +8,36 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class OrderConfirmationNotification extends Notification
+class OrderConfirmationNotification extends Notification implements ShouldQueue
 {
     use Queueable;
 
     protected Order $order;
+    
+    // Define a constant for the preference type
+    const NOTIFICATION_TYPE = 'order_updates';
 
     public function __construct(Order $order)
     {
         $this->order = $order;
     }
 
+    /**
+     * Determine which channels to send on based on user preferences.
+     */
     public function via($notifiable): array
     {
-        return ['mail', 'database'];
+        $channels = ['database']; // Always send to in-app notification center
+
+        if ($notifiable->prefersNotification(self::NOTIFICATION_TYPE, 'email')) {
+            $channels[] = 'mail';
+        }
+        if ($notifiable->prefersNotification(self::NOTIFICATION_TYPE, 'push')) {
+            // This assumes a push notification channel like 'fcm' is configured
+            // $channels[] = 'fcm';
+        }
+
+        return $channels;
     }
 
     public function toMail($notifiable): MailMessage
@@ -36,14 +52,13 @@ class OrderConfirmationNotification extends Notification
                     ->action('View Order', url('/orders/' . $this->order->id));
     }
 
-    public function toArray($notifiable): array
+    public function toDatabase($notifiable): array
     {
+        // Payload for the in-app notification center
         return [
-            'order_id' => $this->order->id,
-            'order_number' => $this->order->order_number,
-            'points_cost' => $this->order->points_cost,
-            'status' => $this->order->status,
-            'message' => 'Your redemption order has been successfully processed!',
+            'title' => 'Order Confirmed!',
+            'message' => "Your order #{$this->order->order_number} has been successfully processed.",
+            'link' => "/orders/{$this->order->id}", // Frontend link
         ];
     }
 }

@@ -1,0 +1,40 @@
+# Spectral OpenAPI Ruleset for CannaRewards API
+extends: 
+  - spectral:oas
+
+rules:
+  # Core OpenAPI validation
+  info-contact: error
+  openapi-tags: error
+  operation-operationId: error
+  operation-tags: error
+  oas3-api-servers: error
+  
+  # CannaRewards specific rules
+  api-naming-convention:
+    message: Operation IDs should follow the format {resource}{action}
+    given: $.paths[*][*].operationId
+    then:
+      function: pattern
+      functionOptions:
+        match: "^[a-z]+(?:[A-Z][a-z]*)*$"
+        
+  api-operation-summary:
+    message: Every operation should have a summary
+    given: $.paths[*][*].summary
+    then:
+      function: truthy
+      
+  api-response-content-type:
+    message: All successful responses should specify content type
+    given: $.paths[*][*].responses[?(@property >= 200 && @property < 300)].content
+    then:
+      function: truthy
+
+  # Security requirements
+  api-security-requirement:
+    message: Operations should define security requirements if they require auth
+    given: $.paths[*][*]
+    then:
+      field: security
+      function: truthy

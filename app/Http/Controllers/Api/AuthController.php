@@ -5,124 +5,140 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Services\UserService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\ValidationException;
-use App\Models\User;
-
-// Import the new request classes
-use App\Http\Requests\Api\LoginRequest;
 use App\Http\Requests\Api\RegisterUserRequest;
 use App\Http\Requests\Api\RegisterWithTokenRequest;
+use App\Http\Requests\Api\LoginRequest;
 use App\Http\Requests\Api\RequestPasswordResetRequest;
-use Exception;
 use App\Http\Requests\Api\PerformPasswordResetRequest;
 
 class AuthController extends Controller
 {
-    public function login(LoginRequest $request, UserService $userService) {
-        try {
-            $command = $request->toCommand();
-            $result = $userService->login($command->email, $command->password);
+    private UserService $userService;
 
-            // Return the data class properties
-            return response()->json([
-                'token' => $result->token,
-                'user_email' => $result->user_email,
-                'user_nicename' => $result->user_nicename,
-                'user_display_name' => $result->user_display_name,
-            ], 200);
-        } catch (Exception $e) {
-            return response()->json([
-                'message' => $e->getMessage()
-            ], 422); // Validation exception for incorrect credentials
-        }
+    public function __construct(UserService $userService)
+    {
+        $this->userService = $userService;
     }
 
-    public function register(RegisterUserRequest $request, UserService $userService)
+    public function register(RegisterUserRequest $request)
     {
-        try {
-            $command = $request->toCommand();
-            $result = $userService->handle($command);
+        $validated = $request->validated();
 
-            // User was created successfully, now log them in to return auth token
-            $loginResult = $userService->login($command->email, $command->password);
+        // Build domain value objects expected by the service
+        $emailVO = \App\Domain\ValueObjects\EmailAddress::fromString($validated['email']);
+        $passwordVO = \App\Domain\ValueObjects\PlainTextPassword::fromString($validated['password']);
+        $firstName = $validated['first_name'] ?? ($validated['firstName'] ?? '');
+        $lastName = $validated['last_name'] ?? ($validated['lastName'] ?? '');
+        $phone = !empty($validated['phone']) ? \App\Domain\ValueObjects\PhoneNumber::fromString($validated['phone']) : null;
+        $agreedToTerms = (bool) ($validated['agreed_to_terms'] ?? $validated['agreedToTerms'] ?? false);
+        $agreedToMarketing = (bool) ($validated['agreed_to_marketing'] ?? $validated['agreedToMarketing'] ?? false);
+        $referral = !empty($validated['referral_code_used']) ? \App\Domain\ValueObjects\ReferralCode::fromString($validated['referral_code_used']) : null;
 
-            // Return the login result which contains the token and user info
-            return response()->json([
-                'token' => $loginResult->token,
-                'user_email' => $loginResult->user_email,
-                'user_nicename' => $loginResult->user_nicename,
-                'user_display_name' => $loginResult->user_display_name,
-            ], 201);
-        } catch (Exception $e) {
-            // Check if it's a duplicate email exception
-            if (strpos($e->getMessage(), 'An account with that email already exists') !== false) {
-                return response()->json([
-                    'message' => 'The given data was invalid.',
-                    'errors' => [
-                        'email' => ['An account with that email already exists.']
-                    ]
-                ], 422);
-            }
-            
-            // Re-throw other exceptions
-            throw $e;
-        }
-    }
+        $user = $this->userService->createUser(
+            $emailVO,
+            $passwordVO,
+            $firstName,
+            $lastName,
+            $phone,
+            $agreedToTerms,
+            $agreedToMarketing,
+            $referral
+        );
 
-    public function registerWithToken(RegisterWithTokenRequest $request, UserService $userService)
-    {
-        $command = $request->toCommand();
-        $result = $userService->handle($command);
-        
-        // This will create the user, process their first scan, and return a login token
-        // After user is created, log them in to return auth token
-        $loginResult = $userService->login($command->email, $command->password);
+        $authData = $this->userService->login($emailVO->value, $validated['password']);
 
-        // Return the login result which contains the token and user info
         return response()->json([
-            'token' => $loginResult->token,
-            'user_email' => $loginResult->user_email,
-            'user_nicename' => $loginResult->user_nicename,
-            'user_display_name' => $loginResult->user_display_name,
+            'success' => true,
+            'data' => [
+                'token' => $authData['token'],
+                'user' => $authData['user']
+            ],
+            'message' => 'User registered successfully'
+        ], 201);
+    }
+
+    public function login(LoginRequest $request)
+    {
+        try {
+            $authData = $this->userService->login($request->email, $request->password);
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'token' => $authData['token'],
+                    'user' => $authData['user']
+                ],
+                'message' => 'Login successful'
+            ], 200);
+        } catch (\Exception $e) {
+            // Return 401 for invalid credentials (authentication failure)
+            return response()->json([
+                'message' => 'Invalid credentials'
+            ], 401);
+        }
+    }
+
+    public function logout(Request $request)
+    {
+        $request->user()->currentAccessToken()->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Logged out successfully'
         ], 200);
     }
 
-    public function requestPasswordReset(RequestPasswordResetRequest $request, UserService $userService)
+    public function requestPasswordReset(RequestPasswordResetRequest $request)
     {
-        try {
-            $userService->request_password_reset($request->getEmail());
-            
-            return response()->json([
-                'message' => 'If an account with that email exists, a password reset link has been sent.'
-            ], 200);
-        } catch (\Exception $e) {
-            return response()->json([
-                'message' => 'An error occurred while processing your request. Please try again later.'
-            ], 500);
-        }
+        $this->userService->requestPasswordReset($request->email);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'If an account with that email exists, a password reset link has been sent.'
+        ], 200);
     }
 
-    public function performPasswordReset(PerformPasswordResetRequest $request, UserService $userService)
+    public function performPasswordReset(PerformPasswordResetRequest $request)
+    {
+        $this->userService->performPasswordReset(
+            $request->email,
+            $request->password,
+            $request->token
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Your password has been reset successfully. You can now log in with your new password.'
+        ], 200);
+    }
+
+    public function registerWithToken(RegisterWithTokenRequest $request)
     {
         try {
-            $userService->perform_password_reset(
-                \App\Domain\ValueObjects\ResetToken::fromString($request->getToken()),
-                $request->getEmail(),
-                $request->getNewPassword()
-            );
-            
+            $validated = $request->validated();
+
+            $authData = $this->userService->registerWithToken($validated);
+
             return response()->json([
-                'message' => 'Your password has been reset successfully. You can now log in with your new password.'
-            ], 200);
-        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+                'success' => true,
+                'data' => [
+                    'token' => $authData['token'],
+                    'user' => $authData['user']
+                ],
+                'message' => 'Registration successful'
+            ], 201);
+        } catch (\Illuminate\Validation\ValidationException $ve) {
             return response()->json([
-                'message' => $e->getMessage()
-            ], $e->getStatusCode());
+                'success' => false,
+                'message' => 'Validation failed',
+                'errors' => $ve->errors()
+            ], 422);
         } catch (\Exception $e) {
+            $status = $e->getCode() >= 400 && $e->getCode() < 600 ? $e->getCode() : 400;
             return response()->json([
+                'success' => false,
                 'message' => $e->getMessage()
-            ], 500);
+            ], $status);
         }
     }
 }

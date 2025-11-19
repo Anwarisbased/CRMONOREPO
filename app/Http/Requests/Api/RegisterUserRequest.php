@@ -1,39 +1,34 @@
 <?php
+
 namespace App\Http\Requests\Api;
 
 use Illuminate\Foundation\Http\FormRequest;
-use App\Commands\CreateUserCommand;
-use App\Domain\ValueObjects\EmailAddress;
-use App\Domain\ValueObjects\PlainTextPassword;
-use App\Domain\ValueObjects\PhoneNumber;
-use App\Domain\ValueObjects\ReferralCode;
 
 class RegisterUserRequest extends FormRequest
 {
-    public function authorize(): bool { return true; }
+    public function authorize(): bool 
+    { 
+        return true; 
+    }
 
     public function rules(): array
     {
         return [
-            'email' => ['required', 'email', 'unique:users,email'],
-            'password' => ['required', 'min:8'],
-            'firstName' => ['required', 'string'],
-            'agreedToTerms' => ['required', 'accepted'],
+            'first_name' => ['required', 'string', 'max:255'],
+            'last_name' => ['nullable', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'password' => ['required', 'string', 'min:8'], // Consider adding more rules like Password::defaults()
+            'agreed_to_terms' => ['required', 'accepted'],
+            'referral_code_used' => ['nullable', 'string', 'exists:users,referral_code'],
         ];
     }
-
-    public function toCommand(): CreateUserCommand
+    
+    public function messages(): array
     {
-        $validated = $this->validated();
-        return new CreateUserCommand(
-            EmailAddress::fromString($validated['email']),
-            PlainTextPassword::fromString($validated['password']),
-            $validated['firstName'],
-            $validated['lastName'] ?? '',
-            !empty($validated['phone']) ? PhoneNumber::fromString($validated['phone']) : null,
-            (bool) $validated['agreedToTerms'],
-            (bool) ($validated['agreedToMarketing'] ?? false),
-            !empty($validated['referralCode']) ? ReferralCode::fromString($validated['referralCode']) : null
-        );
+        return [
+            'email.unique' => 'An account with that email already exists.',
+            'agreed_to_terms.accepted' => 'The agreed to terms field must be accepted.',
+            'agreed_to_terms.required' => 'The agreed to terms field is required.',
+        ];
     }
 }

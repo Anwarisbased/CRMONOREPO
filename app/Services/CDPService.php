@@ -1,8 +1,8 @@
 <?php
 namespace App\Services;
 
+use App\Domain\MetaKeys;
 use App\Domain\ValueObjects\UserId;
-use App\Repositories\UserRepository;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -12,11 +12,9 @@ use Illuminate\Support\Facades\Log;
  */
 class CDPService {
     private RankService $rankService;
-    private UserRepository $userRepository;
 
-    public function __construct(RankService $rankService, UserRepository $userRepository) {
+    public function __construct(RankService $rankService) {
         $this->rankService = $rankService;
-        $this->userRepository = $userRepository;
     }
 
     /**
@@ -36,24 +34,30 @@ class CDPService {
      * Builds the rich user snapshot object that is attached to every event.
      */
     private function build_user_snapshot( UserId $user_id ): array {
-        $user = $this->userRepository->getUserCoreData($user_id);
+        $user = \App\Models\User::find($user_id->toInt());
         if ( ! $user ) {
             return [];
         }
 
         $userIdVO = $user_id;
         $rank_dto = $this->rankService->getUserRank($userIdVO);
+        
+        $userMeta = $user->meta ?: [];
+
+        // Get points from user model and meta
+        $points_balance = (int) ($userMeta[MetaKeys::POINTS_BALANCE] ?? $user->points_balance ?? 0);
+        $lifetime_points = (int) ($userMeta[MetaKeys::LIFETIME_POINTS] ?? $user->lifetime_points ?? 0);
 
         return [
             'identity' => [
                 'user_id'    => $user_id,
                 'email'      => $user->email,
-                'first_name' => $user->meta['first_name'] ?? '',
+                'first_name' => $userMeta['first_name'] ?? $user->first_name ?? '',
                 'created_at' => $user->created_at . 'Z',
             ],
             'economy'  => [
-                'points_balance' => $this->userRepository->getPointsBalance($userIdVO),
-                'lifetime_points' => $this->userRepository->getLifetimePoints($userIdVO),
+                'points_balance' => $points_balance,
+                'lifetime_points' => $lifetime_points,
             ],
             'status' => [
                 'rank_key' => (string) $rank_dto->key,

@@ -6,34 +6,38 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\ClaimRequest;
 use App\Http\Requests\Api\UnauthenticatedClaimRequest;
 use App\Services\EconomyService;
+use App\Services\ScanService;
+use App\Repositories\RegistrationTokenRepository;
+use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Cache;
 
 class ClaimController extends Controller
 {
-    public function processClaim(ClaimRequest $request, EconomyService $economyService)
+    public function processClaim(ClaimRequest $request, ScanService $scanService)
     {
         try {
-            $command = $request->toCommand();
-            $economyService->handle($command);
-            
-            // Return 202 Accepted for async processing.
-            return response()->json(['status' => 'accepted'], 202);
+            $user = $request->user();
+            $code = $request->validated()['code'];
+            $result = $scanService->processScan($user, $code);
+
+            return $result;
         } catch (\Exception $e) {
             // Handle specific error cases
             $message = $e->getMessage();
-            
+
             // Map specific error messages to appropriate HTTP status codes
             if (strpos($message, 'invalid or has already been used') !== false) {
                 return response()->json([
                     'message' => $message
-                ], 409); // Conflict for used/invalid codes
+                ], 422); // 422 for validation errors
             }
-            
-            if (strpos($message, 'could not be found') !== false) {
+
+            if ($e instanceof \Illuminate\Database\Eloquent\ModelNotFoundException) {
                 return response()->json([
                     'message' => $message
                 ], 404); // Not Found for missing products
             }
-            
+
             // Generic error response
             return response()->json([
                 'message' => $message
@@ -41,13 +45,48 @@ class ClaimController extends Controller
         }
     }
 
-    public function processUnauthenticatedClaim(UnauthenticatedClaimRequest $request, EconomyService $economyService)
+    public function processUnauthenticatedClaim(UnauthenticatedClaimRequest $request, ScanService $scanService)
     {
-        $command = $request->toCommand();
-        $result = $economyService->handle($command);
+        // For unauthenticated claims, we need to return a registration token
+        // This is typically used for first-time users who scan a code to register
+        
+        // Validate the code exists and is not used
+        $code = $request->validated()['code'];
+        
+        $rewardCode = \App\Models\RewardCode::where('code', $code)
+            ->where('is_used', 0)
+            ->select('id', 'sku')
+            ->first();
+        
+        if (!$rewardCode) {
+            return response()->json([
+                'message' => 'This code is invalid or has already been used.'
+            ], 422);
+        }
 
-        // Return the registration token and reward preview.
-        // The result should contain status, registration_token, and any other data needed
-        return response()->json($result);
+        // Generate a temporary registration token that will be used during registration
+        $registrationToken = Str::random(60);
+
+        // Persist the token + claim code in the DB so it survives across workers
+        try {
+            $repo = app()->make(RegistrationTokenRepository::class);
+            $repo->create([
+                'token' => $registrationToken,
+                'claim_code' => $code,
+            ]);
+        } catch (\Throwable $e) {
+            // Fallback to cache if DB write fails
+            Cache::put("unauth_claim_{$registrationToken}", $code, now()->addMinutes(30));
+        }
+
+        // Also cache for quick expiry if needed by older code paths
+        Cache::put("unauth_claim_{$registrationToken}", $code, now()->addMinutes(30));
+
+        // Return the registration token for the client to use during registration
+        return response()->json([
+            'status' => 'success',
+            'registration_token' => $registrationToken,
+            'code' => $code, // Include the code to be used during registration
+        ]);
     }
 }

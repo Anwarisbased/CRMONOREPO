@@ -3,20 +3,25 @@
 namespace App\Listeners;
 
 use App\Events\StandardProductScanned;
-use App\Services\StandardScanService;
+use App\Services\EconomyService;
+use App\Models\User;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Queue\InteractsWithQueue;
 
+/**
+ * Class StandardScanListener
+ *
+ * This listener is now a no-op for points granting since ScanService handles it synchronously.
+ * Retained for potential future non-economy logic or backward compatibility.
+ */
 class StandardScanListener
 {
-    private StandardScanService $standardScanService;
-
     /**
      * Create the event listener.
      */
-    public function __construct(StandardScanService $standardScanService)
+    public function __construct()
     {
-        $this->standardScanService = $standardScanService;
+        // No dependencies needed since this listener is now a no-op for economy actions
     }
 
     /**
@@ -24,6 +29,8 @@ class StandardScanListener
      */
     public function handle(StandardProductScanned $event): void
     {
-        $this->standardScanService->grantPointsForStandardScan($event->context);
+        // This listener is now a no-op for points granting since ScanService handles it synchronously.
+        // The event is still dispatched to maintain compatibility with other listeners that depend on it.
+        // Only retain non-economy logic here if needed in the future.
     }
 }

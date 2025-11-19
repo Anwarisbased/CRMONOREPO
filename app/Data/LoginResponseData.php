@@ -8,20 +8,16 @@ class LoginResponseData extends Data
 {
     public function __construct(
         public string $token,
-        public string $user_email,
-        public string $user_nicename,
-        public string $user_display_name,
+        public array $user,
     ) {
     }
     
-    public static function fromServiceResponse(string $token, string $user_email, string $user_nicename, string $user_display_name): self
+    public static function fromServiceResponse(string $token, array $user): self
     {
         try {
             return new self(
                 token: $token,
-                user_email: $user_email,
-                user_nicename: $user_nicename,
-                user_display_name: $user_display_name
+                user: $user
             );
         } catch (\Throwable $e) {
             throw new \App\Exceptions\DataTransformationException(

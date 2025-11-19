@@ -3,39 +3,41 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Services\ActionLogService;
+use App\Services\HistoryService;
+use App\Data\HistoryItemData;
 use Illuminate\Http\Request;
-use Illuminate\Http\JsonResponse;
 
-/**
- * History Controller
- * 
- * This controller handles user action history data.
- * NOTE: The ActionLogService currently returns DTOs/array data rather than
- * standardized Data objects. This is an area for future improvement.
- * 
- * All responses follow Laravel's standard format
- */
 class HistoryController extends Controller
 {
-    private ActionLogService $actionLogService;
-    
-    public function __construct(ActionLogService $actionLogService)
+    private HistoryService $historyService;
+
+    public function __construct(HistoryService $historyService)
     {
-        $this->actionLogService = $actionLogService;
+        $this->historyService = $historyService;
     }
 
-    public function getHistory(Request $request): JsonResponse
+    /**
+     * Get the user's points history
+     */
+    public function __invoke(Request $request)
     {
-        $limit = (int) $request->get('limit', 50);
-        $userId = \App\Domain\ValueObjects\UserId::fromInt($request->user()->id);
-        $history = $this->actionLogService->get_user_points_history($userId, $limit);
+        $historyPaginator = $this->historyService->getPointsHistory($request->user());
         
-        return response()->json([
-            'success' => true,
-            'data' => [
-                'history' => $history
-            ]
-        ]);
+        // Transform the paginator data to HistoryItemData objects
+        $items = $historyPaginator->getCollection()->map(function ($item) {
+            return HistoryItemData::from([
+                'id' => $item['id'],
+                'date' => is_string($item['date']) ? $item['date'] : $item['date']->toISOString(),
+                'actionType' => $item['action_type'],
+                'description' => $item['description'],
+                'pointsChange' => $item['points_change']
+            ]);
+        });
+        
+        // Replace the collection with the transformed one
+        $historyPaginator->setCollection($items);
+        
+        // Return the paginator with transformed data
+        return $historyPaginator;
     }
 }

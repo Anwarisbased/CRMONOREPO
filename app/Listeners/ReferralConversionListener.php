@@ -34,7 +34,7 @@ class ReferralConversionListener
             
             if ($user) {
                 // Use the referral service to handle conversion
-                $this->referralService->handle_referral_conversion($user);
+                $this->referralService->processConversion($user);
             }
         }
     }

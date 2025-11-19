@@ -4,10 +4,14 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\SessionController;
-use App\Http\Controllers\Api\RedeemController;
+
 use App\Http\Controllers\Api\ClaimController;
 use App\Http\Controllers\Api\ProfileController;
-use App\Http\Controllers\Api\OrdersController;
+use App\Http\Controllers\Api\AddressController;
+use App\Http\Controllers\Api\CartController;
+use App\Http\Controllers\Api\CampaignController;
+use App\Http\Controllers\Api\SupportController;
+
 use App\Http\Controllers\Api\CatalogController;
 use App\Http\Controllers\Api\HistoryController;
 use App\Http\Controllers\Api\ReferralController;
@@ -16,37 +20,35 @@ use App\Http\Controllers\Api\PageController;
 use App\Http\Controllers\Api\ConfigController;
 use App\Http\Controllers\Api\RankController;
 use App\Http\Controllers\Api\DashboardController;
-
-// New Order Management Routes (using v1 as specified in the vertical slice)
-Route::prefix('v1')->middleware(['auth:sanctum'])->group(function () {
-    // Redemption endpoints
-    Route::post('/actions/redeem', [App\Http\Controllers\Api\RedemptionController::class, 'redeem']);
-    
-    // Order endpoints
-    Route::get('/users/me/orders', [App\Http\Controllers\Api\OrderController::class, 'index']);
-    Route::get('/orders/{id}', [App\Http\Controllers\Api\OrderController::class, 'show']);
-    Route::get('/orders/{id}/tracking', [App\Http\Controllers\Api\OrderController::class, 'tracking']);
-});
+use App\Http\Controllers\Api\NotificationController;
+// --- CONSOLIDATED API (all routes under /api/v1) ---
 
 // --- PUBLIC ROUTES ---
-Route::prefix('rewards/v2')->group(function () {
+Route::prefix('v1')->group(function () {
+    // Unauthenticated claim
     Route::post('/unauthenticated/claim', [ClaimController::class, 'processUnauthenticatedClaim']);
-    
-    // Catalog routes - specific static routes defined before dynamic ones
-    Route::get('/catalog/products', [CatalogController::class, 'getProducts']);
-    Route::get('/catalog/products/v2', [CatalogController::class, 'getProductsV2']);
-    Route::get('/catalog/products/{id}/v2', [CatalogController::class, 'getProductV2']);
-    Route::get('/catalog/products/{id}', [CatalogController::class, 'getProduct']);
-    
+
+    // Catalog routes
+    Route::get('/catalog/products', [CatalogController::class, 'index']);
+    Route::get('/catalog/products/{id}', [CatalogController::class, 'show']);
+    Route::get('/catalog/products/{id}/legacy', [CatalogController::class, 'getProduct']);
     Route::get('/catalog/categories', [CatalogController::class, 'getCategories']);
     Route::get('/catalog/featured', [CatalogController::class, 'getFeaturedProducts']);
     Route::get('/catalog/new', [CatalogController::class, 'getNewProducts']);
-    Route::get('/pages/{slug}', [PageController::class, 'getPage']); // NEW
+
+    // Pages & Config
+    Route::get('/pages/{slug}', [PageController::class, 'getPage']);
     Route::get('/config', [ConfigController::class, 'getAppConfig']);
-    Route::get('/users/ranks', [RankController::class, 'getRanks']);
+
+    // Ranks
+    Route::get('/ranks', [RankController::class, 'getRanks']);
+
+    // Support
+    Route::post('/support', [SupportController::class, 'submit']);
 });
 
-Route::prefix('auth')->group(function () {
+// --- AUTHENTICATION ROUTES ---
+Route::prefix('v1/auth')->group(function () {
     Route::post('/login', [AuthController::class, 'login']);
     Route::post('/register', [AuthController::class, 'register']);
     Route::post('/register-with-token', [AuthController::class, 'registerWithToken']);
@@ -54,35 +56,67 @@ Route::prefix('auth')->group(function () {
     Route::post('/perform-password-reset', [AuthController::class, 'performPasswordReset']);
 });
 
-// --- PROTECTED ROUTES ---
-Route::middleware('auth:sanctum')->prefix('rewards/v2')->group(function () {
+// --- PROTECTED ROUTES (REQUIRE AUTH) ---
+Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
+    // Authentication actions
+    Route::post('/auth/logout', [AuthController::class, 'logout']);
+
     // Session & Profile
     Route::get('/users/me/session', [SessionController::class, 'getSessionData']);
-    Route::post('/users/me/session/logout', [SessionController::class, 'logout']);
+
     Route::get('/users/me/profile', [ProfileController::class, 'getProfile']);
-    Route::post('/users/me/profile', [ProfileController::class, 'updateProfile']);
-    Route::get('/users/me/history', [HistoryController::class, 'getHistory']); // NEW
-    
-    // Dashboard
-    Route::get('/users/me/dashboard', [DashboardController::class, 'getDashboardData']);
-    
+    Route::put('/users/me/profile', [ProfileController::class, 'updateProfile']);
+    Route::delete('/users/me', [ProfileController::class, 'requestAccountDeletion']);
+
+    // Addresses
+    Route::apiResource('users/me/addresses', \App\Http\Controllers\Api\AddressController::class)->except(['show']);
+
+    // Cart
+    Route::get('/cart', [\App\Http\Controllers\Api\CartController::class, 'index']);
+    Route::post('/cart/items', [\App\Http\Controllers\Api\CartController::class, 'store']);
+    Route::put('/cart/items/{itemId}', [\App\Http\Controllers\Api\CartController::class, 'update']);
+    Route::delete('/cart/items/{itemId}', [\App\Http\Controllers\Api\CartController::class, 'destroy']);
+
+    // User Data
+    Route::get('/users/me/history', HistoryController::class);
+    Route::get('/users/me/dashboard', DashboardController::class);
+
     // Rank Progression
     Route::get('/users/me/rank', [RankController::class, 'getMyRank']);
     Route::get('/users/{id}/rank', [RankController::class, 'getUserRank']);
-    
+
     // Actions
     Route::post('/actions/claim', [ClaimController::class, 'processClaim']);
-    Route::post('/actions/redeem', [RedeemController::class, 'processRedemption']); // Old endpoint - may need to be replaced later
+    Route::post('/actions/redeem', [App\Http\Controllers\Api\RedemptionController::class, 'redeem']);
 
-    // Data
-    Route::get('/users/me/orders', [OrdersController::class, 'getOrders']); // Old endpoint - may need to be replaced later
-    Route::get('/users/me/referrals', [ReferralController::class, 'getMyReferrals']); // NEW
-    Route::post('/users/me/referrals/nudge', [ReferralController::class, 'getNudgeOptions']); // NEW
-    Route::post('/users/me/referrals/process', [ReferralController::class, 'processReferral']); // NEW
-    
-    // Gamification
-    Route::get('/users/me/achievements', [AchievementController::class, 'userAchievements']);
+    // Referrals
+    Route::get('/users/me/referrals', [ReferralController::class, 'getMyReferrals']);
+    Route::post('/referrals/{referral}/nudge', [ReferralController::class, 'nudgeReferral'])->name('referrals.nudge');
+    Route::post('/users/me/referrals/process', [ReferralController::class, 'processReferral']);
+
+    // Orders
+    Route::get('/orders', [App\Http\Controllers\Api\OrderController::class, 'index']);
+    Route::get('/orders/{order}', [App\Http\Controllers\Api\OrderController::class, 'show']);
+    Route::get('/orders/{order}/tracking', [App\Http\Controllers\Api\OrderController::class, 'tracking']);
+
+    // Gamification (user-scoped)
+    Route::get('/users/me/achievements', [AchievementController::class, 'index']);
+    Route::get('/users/me/achievements/unlocked', [AchievementController::class, 'userAchievements']);
     Route::get('/users/me/achievements/locked', [AchievementController::class, 'userLockedAchievements']);
     Route::get('/users/me/achievements/progress', [AchievementController::class, 'userProgress']);
-    Route::get('/achievements', [AchievementController::class, 'index']);
+
+    // Campaigns
+    Route::get('/campaigns/active/progress', [CampaignController::class, 'progress']);
+
+    // Notifications
+    Route::get('/notifications', [NotificationController::class, 'index']);
+    Route::get('/notifications/settings', [NotificationController::class, 'getSettings']);
+    Route::put('/notifications/settings', [NotificationController::class, 'updateSettings']);
+    Route::post('/notifications/{notification}/read', [NotificationController::class, 'markAsRead']);
+    Route::post('/notifications/read-all', [NotificationController::class, 'markAllAsRead']);
+
+    // Wishlist
+    Route::get('/wishlist', [\App\Http\Controllers\Api\WishlistController::class, 'index']);
+    Route::post('/wishlist/toggle', [\App\Http\Controllers\Api\WishlistController::class, 'toggle']);
+    Route::get('/wishlist/check/{productId}', [\App\Http\Controllers\Api\WishlistController::class, 'check']);
 });

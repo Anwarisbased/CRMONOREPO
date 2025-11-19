@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\OrderStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -17,6 +18,18 @@ class Order extends Model
             if (empty($order->order_number)) {
                 // Generate a unique order number
                 $order->order_number = 'CR-' . strtoupper(uniqid());
+            }
+            
+            // Set a default status if none is provided
+            if (empty($order->status)) {
+                $order->status = 'pending';
+            }
+        });
+        
+        static::saving(function ($order) {
+            // Ensure status is always a valid enum value
+            if (empty($order->status)) {
+                $order->status = 'pending';
             }
         });
     }
@@ -49,6 +62,7 @@ class Order extends Model
         'delivered_at' => 'datetime',
         'is_canna_redemption' => 'boolean',
         'meta_data' => 'array',
+        'status' => OrderStatus::class,
     ];
     
     // Relationships
@@ -70,6 +84,11 @@ class Order extends Model
     
     public function getStatusAttribute($value)
     {
+        // If it's an enum instance, return its string value
+        if ($value instanceof \App\Enums\OrderStatus) {
+            return $value->value;
+        }
+        
         return $value ?? 'processing';
     }
     

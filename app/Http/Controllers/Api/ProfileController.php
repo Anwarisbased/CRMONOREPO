@@ -3,41 +3,53 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Api\UpdateProfileRequest;
 use App\Services\UserService;
-use App\Domain\ValueObjects\UserId;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use App\Data\ProfileData;
+use App\Http\Requests\Api\UpdateProfileRequest;
+use App\Http\Requests\Api\DeleteAccountRequest;
+use App\Jobs\AnonymizeAndSoftDeleteUser;
 
 class ProfileController extends Controller
 {
     private UserService $userService;
-    
+
     public function __construct(UserService $userService)
     {
         $this->userService = $userService;
     }
 
-    /**
-     * Get the full profile data for the authenticated user.
-     */
-    public function getProfile(Request $request): JsonResponse
+    public function getProfile(Request $request)
     {
-        $profileData = $this->userService->get_full_profile_data(UserId::fromInt($request->user()->id));
-        
-        return response()->json($profileData, 200);
+        return response()->json([
+            'success' => true,
+            'data' => $request->user()
+        ], 200);
     }
-    
-    /**
-     * Update the profile for the authenticated user.
-     */
-    public function updateProfile(UpdateProfileRequest $request): JsonResponse
+
+    public function updateProfile(UpdateProfileRequest $request)
     {
-        $command = $request->toCommand();
-        $result = $this->userService->handle($command);
-        
-        // Return the fresh profile data after the update
-        return $this->getProfile($request);
+        $updatedUser = $this->userService->updateProfile($request->user(), $request->validated());
+
+        return response()->json([
+            'success' => true,
+            'data' => $updatedUser,
+            'message' => 'Profile updated successfully'
+        ], 200);
+    }
+
+    public function requestAccountDeletion(DeleteAccountRequest $request)
+    {
+        $user = $request->user();
+
+        // Dispatch a job to handle the heavy lifting
+        AnonymizeAndSoftDeleteUser::dispatch($user->id);
+
+        // Immediately revoke tokens to log the user out
+        $user->tokens()->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Your account deletion request is being processed. You have been logged out.'
+        ], 202); // 202 Accepted
     }
 }

@@ -2,8 +2,6 @@
 
 namespace App\Services;
 
-use Exception;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 use App\Domain\MetaKeys;
 use App\Domain\ValueObjects\UserId;
 use App\Domain\ValueObjects\EmailAddress;
@@ -15,94 +13,118 @@ use App\DTO\FullProfileDTO;
 use App\DTO\RankDTO;
 use App\DTO\SessionUserDTO;
 use App\DTO\ShippingAddressDTO;
-use App\Repositories\CustomFieldRepository;
-use App\Repositories\UserRepository;
-use App\Repositories\OrderRepository;
-use Psr\Container\ContainerInterface;
+use App\Events\UserCreated;
+
+use App\Services\ReferralService;
+use App\Services\CDPService;
+use App\Settings\GeneralSettings;
+use Exception;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Support\Str;
 use Illuminate\Auth\Passwords\PasswordBroker;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+use App\Repositories\RegistrationTokenRepository;
 
 /**
  * User Service (Command Bus & Data Fetcher)
  */
 final class UserService {
-    private array $command_map = [];
-    private ContainerInterface $container; // We still need this to instantiate handlers and policies
     private array $policy_map = [];
     private RankService $rankService;
-    private CustomFieldRepository $customFieldRepo;
-    private UserRepository $userRepo;
-    private ?OrderRepository $orderRepo = null;
     private DataCachingService $dataCachingService;
+    private CDPService $cdp_service;
+    private ReferralService $referral_service;
+    private GeneralSettings $settings;
+    private ActionLogService $action_log_service;
+    private RegistrationTokenRepository $tokenRepository;
 
     public function __construct(
-        ContainerInterface $container, // Keep container for lazy-loading handlers/policies
         array $policy_map,
         RankService $rankService,
-        CustomFieldRepository $customFieldRepo,
-        UserRepository $userRepo,
         DataCachingService $dataCachingService,
-        OrderRepository $orderRepo = null
+        CDPService $cdp_service,
+        ReferralService $referral_service,
+        GeneralSettings $settings,
+        ActionLogService $action_log_service
+        , RegistrationTokenRepository $tokenRepository
     ) {
-        $this->container = $container;
         $this->policy_map = $policy_map;
         $this->rankService = $rankService;
-        $this->customFieldRepo = $customFieldRepo;
-        $this->userRepo = $userRepo;
         $this->dataCachingService = $dataCachingService;
-        $this->orderRepo = $orderRepo;
-        
-        $this->registerCommandHandlers();
+        $this->cdp_service = $cdp_service;
+        $this->referral_service = $referral_service;
+        $this->settings = $settings;
+        $this->action_log_service = $action_log_service;
+        $this->tokenRepository = $tokenRepository;
     }
 
-    private function registerCommandHandlers(): void {
-        $this->command_map = [
-            \App\Commands\CreateUserCommand::class => \App\Commands\CreateUserCommandHandler::class,
-            \App\Commands\UpdateProfileCommand::class => \App\Commands\UpdateProfileCommandHandler::class,
-            \App\Commands\RegisterWithTokenCommand::class => \App\Commands\RegisterWithTokenCommandHandler::class,
-        ];
-    }
+    public function createUser(
+        EmailAddress $email,
+        PlainTextPassword $password,
+        string $firstName,
+        string $lastName,
+        ?PhoneNumber $phone = null,
+        bool $agreedToTerms = false,
+        bool $agreedToMarketing = false,
+        ?ReferralCode $referralCode = null
+    ): \App\Models\User {
+        if (!config('auth.register_enabled', true)) {
+            throw new Exception('User registration is currently disabled.', 503);
+        }
 
-    public function handle($command) {
-        $command_class = get_class($command);
+        if (empty($password->value)) {
+            throw new Exception('A password is required.', 400);
+        }
+
+        $user = \App\Models\User::create([
+            'name' => $firstName . ' ' . $lastName,
+            'first_name' => $firstName,
+            'last_name' => $lastName,
+            'email' => $email->value,
+            'password' => Hash::make($password->value),
+            'current_rank_key' => 'member',  // Default to member rank
+            'lifetime_points' => 0,          // Default to 0 lifetime points
+            'points_balance' => 0,           // Default to 0 points balance
+            'meta' => [
+                'first_name' => $firstName,
+                'last_name' => $lastName,
+                'phone_number' => $phone ? (string) $phone : '',
+                'marketing_consent' => $agreedToMarketing,
+                '_age_gate_confirmed_at' => now()->format('Y-m-d H:i:s'),
+                'points_balance' => 0,
+                'lifetime_points' => 0,
+                'current_rank_key' => 'member',
+            ]
+        ]);
+
+        // Dispatch the UserCreated event with the richer payload.
+        Event::dispatch(new UserCreated($user, $referralCode ? (string)$referralCode : null));
         
-        $policies_for_command = $this->policy_map[$command_class] ?? [];
-        foreach ($policies_for_command as $policy_class) {
-            $policy = $this->container->get($policy_class);
-            
-            // Check which type of policy this is and call it appropriately
-            if ($policy instanceof \App\Policies\AuthorizationPolicyInterface) {
-                // Authorization policies need a user ID and the command
-                // For now, we'll pass a dummy user ID for registration commands
-                $user_id = new \App\Domain\ValueObjects\UserId(0);
-                $policy->check($user_id, $command);
-            } elseif ($policy instanceof \App\Policies\ValidationPolicyInterface) {
-                // Validation policies need specific values from the command
-                if ($command instanceof \App\Commands\CreateUserCommand && 
-                    $policy instanceof \App\Policies\EmailAddressMustBeUniquePolicy) {
-                    // For email uniqueness, pass the email address from the command
-                    $policy->check($command->email);
-                } else {
-                    // For other validation policies, pass the entire command for now
-                    // This might need to be refined based on specific policy requirements
-                    $policy->check($command);
-                }
+        // If referral code was provided, find the referring user and update
+        if ($referralCode) {
+            $referringUser = \App\Models\User::where('referral_code', $referralCode->value)->first();
+            if ($referringUser) {
+                $user->update(['referred_by_user_id' => $referringUser->id]);
+                
+                // Also update the user's meta to store the referring user ID
+                $user->update([
+                    'meta' => array_merge($user->meta ?: [], [
+                        MetaKeys::REFERRED_BY_USER_ID => $referringUser->id,
+                    ])
+                ]);
             }
         }
 
-        if (!isset($this->command_map[$command_class])) {
-            throw new Exception("No handler registered for user command: {$command_class}");
-        }
-        
-        $handler_class = $this->command_map[$command_class];
-        $handler = $this->container->get($handler_class);
+        $userIdVO = UserId::fromInt($user->id);
+        $this->cdp_service->track($userIdVO, 'user_created', ['signup_method' => 'password', 'referral_code_used' => $referralCode]);
 
-        return $handler->handle($command);
+        return $user;
     }
     
     public function get_user_session_data(UserId $userId): \App\Data\SessionData {
@@ -112,29 +134,47 @@ final class UserService {
             return $cached;
         }
 
-        // Get user core data and multiple meta fields in a single optimized query
-        $userDataResult = $this->userRepo->getUserCoreAndMeta($userId);
-        if (!$userDataResult) {
+        // Get user with rank relationship using Eloquent model
+        $user = \App\Models\User::with('rank')->find($userId->toInt());
+        if (!$user) {
             throw new Exception("User with ID {$userId->toInt()} not found.");
         }
 
-        $user_data = $userDataResult['user'];
-        $pointsBalance = $userDataResult['points_balance'];
-        $referral_code = $userDataResult['referral_code'];
+        $user_meta = $user->meta ?: [];
+        
+        // Extract data from user model and meta
+        $first_name = $user_meta['first_name'] ?? '';
+        $last_name = $user_meta['last_name'] ?? '';
+        $pointsBalance = $user_meta[MetaKeys::POINTS_BALANCE] ?? (int) $user->points_balance;
+        $referral_code = $user_meta[MetaKeys::REFERRAL_CODE] ?? null;
+        $rank = $user->rank;
 
-        $rank_dto = $this->rankService->getUserRank($userId);
-        $shipping_data = $this->userRepo->getShippingAddressData($userId);
-
-        // Get first and last name from user meta
-        $first_name = $user_data->meta['first_name'] ?? '';
-        $last_name = $user_data->meta['last_name'] ?? '';
+        // Convert Eloquent model to DTO
+        $rank_dto = new \App\DTO\RankDTO(
+            key: \App\Domain\ValueObjects\RankKey::fromString($user->current_rank_key ?? 'member'),
+            name: $rank->name ?? 'Member',
+            pointsRequired: \App\Domain\ValueObjects\Points::fromInt($rank->points_required ?? 0),
+            pointMultiplier: $rank->point_multiplier ?? 1.0
+        );
+        
+        // Get shipping data from meta directly
+        $shipping_data = \App\Data\ShippingAddressData::fromShippingAddressDTO(
+            new \App\DTO\ShippingAddressDTO(
+                firstName: $user_meta['shipping_first_name'] ?? '',
+                lastName: $user_meta['shipping_last_name'] ?? '',
+                address1: $user_meta['shipping_address_1'] ?? '',
+                city: $user_meta['shipping_city'] ?? '',
+                state: $user_meta['shipping_state'] ?? '',
+                postcode: $user_meta['shipping_postcode'] ?? ''
+            )
+        );
 
         // Create SessionUserDTO as before, extracting values from shipping_data
         $session_dto = new \App\DTO\SessionUserDTO(
             id: $userId,
             firstName: $first_name,
             lastName: $last_name,
-            email: \App\Domain\ValueObjects\EmailAddress::fromString($user_data->email),
+            email: \App\Domain\ValueObjects\EmailAddress::fromString($user->email),
             pointsBalance: \App\Domain\ValueObjects\Points::fromInt($pointsBalance),
             rank: $rank_dto,
             shippingAddress: new \App\DTO\ShippingAddressDTO(
@@ -173,37 +213,49 @@ final class UserService {
             return $cached;
         }
 
-        $user_data = $this->userRepo->getUserCoreData($userId);
-        if (!$user_data) {
+        $user = \App\Models\User::find($userId->toInt());
+        if (!$user) {
             throw new Exception("User with ID {$userId->toInt()} not found.");
         }
 
-        $custom_fields_definitions = $this->customFieldRepo->getFieldDefinitions();
+        $user_meta = $user->meta ?: [];
+
+        $custom_fields_definitions = \App\Models\CustomField::all()->toArray();
         $custom_fields_values      = [];
         foreach ($custom_fields_definitions as $field) {
-            $value = $this->userRepo->getUserMeta($userId, $field['key'], true);
-            if (!empty($value)) {
-                $custom_fields_values[$field['key']] = $value;
+            $key = $field['key'];
+            if (isset($user_meta[$key])) {
+                $custom_fields_values[$key] = $user_meta[$key];
             }
         }
         
-        $shipping_data = $this->userRepo->getShippingAddressData($userId);
+        // Get shipping data from meta directly
+        $shipping_data = \App\Data\ShippingAddressData::fromShippingAddressDTO(
+            new \App\DTO\ShippingAddressDTO(
+                firstName: $user_meta['shipping_first_name'] ?? '',
+                lastName: $user_meta['shipping_last_name'] ?? '',
+                address1: $user_meta['shipping_address_1'] ?? '',
+                city: $user_meta['shipping_city'] ?? '',
+                state: $user_meta['shipping_state'] ?? '',
+                postcode: $user_meta['shipping_postcode'] ?? ''
+            )
+        );
 
         // Get phone number and referral code from user meta, converting to Value Objects
-        $phone_meta = $this->userRepo->getUserMeta($userId, 'phone_number', true);
-        // Get referral code using the optimized method
-        $referral_code_meta = $this->userRepo->getReferralCode($userId);
+        $phone_meta = $user_meta['phone_number'] ?? null;
+        // Get referral code
+        $referral_code_meta = $user_meta[MetaKeys::REFERRAL_CODE] ?? null;
         
         // Get first and last name from user meta
-        $first_name = $user_data->meta['first_name'] ?? '';
-        $last_name = $user_data->meta['last_name'] ?? '';
+        $first_name = $user_meta['first_name'] ?? '';
+        $last_name = $user_meta['last_name'] ?? '';
         
         // Create FullProfileDTO as before, extracting values from shipping_data
         $profile_dto = new \App\DTO\FullProfileDTO(
             firstName: $first_name,
             lastName: $last_name,
-            phoneNumber: !empty($phone_meta) ? PhoneNumber::fromString($phone_meta) : null,
-            referralCode: !empty($referral_code_meta) ? ReferralCode::fromString($referral_code_meta) : null,
+            phoneNumber: $phone_meta ? PhoneNumber::fromString($phone_meta) : null,
+            referralCode: $referral_code_meta ? ReferralCode::fromString($referral_code_meta) : null,
             shippingAddress: new \App\DTO\ShippingAddressDTO(
                 firstName: $shipping_data->firstName,
                 lastName: $shipping_data->lastName,
@@ -212,7 +264,7 @@ final class UserService {
                 state: $shipping_data->state,
                 postcode: $shipping_data->postcode
             ),
-            unlockedAchievementKeys: [], // This should come from AchievementRepository
+            unlockedAchievementKeys: \App\Models\UserAchievement::where('user_id', $userId->toInt())->pluck('achievement_key')->toArray(),
             customFields: (object) [
                 'definitions' => $custom_fields_definitions,
                 'values'      => (object) $custom_fields_values,
@@ -244,7 +296,7 @@ final class UserService {
             return $cached;
         }
 
-        $user = $this->userRepo->getUserCoreData($userId);
+        $user = \App\Models\User::find($userId->toInt());
         if (!$user) {
             return null;
         }
@@ -273,9 +325,13 @@ final class UserService {
             return $cached;
         }
 
-        // Using the optimized method to get meta data
-        $userDataResult = $this->userRepo->getUserCoreAndMeta($userId);
-        $lifetimePoints = $userDataResult ? $userDataResult['lifetime_points'] : 0;
+        $user = \App\Models\User::find($userId->toInt());
+        $lifetimePoints = 0;
+        
+        if ($user) {
+            $user_meta = $user->meta ?: [];
+            $lifetimePoints = (int) ($user_meta[MetaKeys::LIFETIME_POINTS] ?? $user->lifetime_points ?? 0);
+        }
 
         $dashboardData = \App\Data\DashboardData::fromServiceResponse(
             $lifetimePoints
@@ -360,12 +416,13 @@ final class UserService {
         }
     }
     
-    public function login(EmailAddress $email, PlainTextPassword $password): \App\Data\LoginResponseData {
+    public function login(string $email, string $password): array
+    {
         // Find the user by email
-        $user = \App\Models\User::where('email', $email->value)->first();
+        $user = \App\Models\User::where('email', $email)->first();
         
-        if (!$user || !\Illuminate\Support\Facades\Hash::check($password->value, $user->password)) {
-            throw new Exception('Could not generate authentication token after registration.');
+        if (!$user || !\Illuminate\Support\Facades\Hash::check($password, $user->password)) {
+            throw new \Illuminate\Auth\AuthenticationException('Invalid credentials');
         }
         
         // Revoke all existing tokens for this user
@@ -374,15 +431,217 @@ final class UserService {
         // Create a new Sanctum token
         $token = $user->createToken('auth-token')->plainTextToken;
         
-        // Get first and last name from user meta
-        $first_name = $user->meta['first_name'] ?? $user->name;
-        $last_name = $user->meta['last_name'] ?? '';
+        return [
+            'token' => $token,
+            'user' => $user
+        ];
+    }
+    
+    public function updateProfile(\App\Models\User $user, array $data): \App\Models\User
+    {
+        $user_id = UserId::fromInt($user->id);
+        $changed_fields = [];
+
+        $user_meta = $user->meta ?: [];
+
+        // Handle first name and last name
+        if (isset($data['firstName'])) {
+            $user_meta['first_name'] = trim(strip_tags($data['firstName']));
+            $changed_fields[] = 'firstName';
+        }
+        if (isset($data['lastName'])) {
+            $user_meta['last_name'] = trim(strip_tags($data['lastName']));
+            $changed_fields[] = 'lastName';
+        }
         
-        return \App\Data\LoginResponseData::fromServiceResponse(
-            $token,
-            $user->email,
-            $first_name,
-            $user->name
-        );
+        // Update shipping address when firstName or lastName changes
+        $shipping_data = [];
+        if (isset($data['firstName'])) {
+            $shipping_data['firstName'] = trim(strip_tags($data['firstName']));
+        }
+        if (isset($data['lastName'])) {
+            $shipping_data['lastName'] = trim(strip_tags($data['lastName']));
+        }
+        
+        // Also update with any provided shipping address data
+        if (isset($data['shippingAddress']) && is_array($data['shippingAddress'])) {
+            foreach ($data['shippingAddress'] as $key => $value) {
+                if (is_string($value)) {
+                    $shipping_data[$key] = trim(strip_tags($value));
+                } else {
+                    $shipping_data[$key] = $value;
+                }
+            }
+        }
+        
+        if (count($shipping_data) > 0) {
+            $user_meta['shipping_first_name'] = $shipping_data['firstName'] ?? $user_meta['shipping_first_name'] ?? '';
+            $user_meta['shipping_last_name'] = $shipping_data['lastName'] ?? $user_meta['shipping_last_name'] ?? '';
+            $user_meta['shipping_address_1'] = $shipping_data['address1'] ?? $user_meta['shipping_address_1'] ?? '';
+            $user_meta['shipping_city'] = $shipping_data['city'] ?? $user_meta['shipping_city'] ?? '';
+            $user_meta['shipping_state'] = $shipping_data['state'] ?? $user_meta['shipping_state'] ?? '';
+            $user_meta['shipping_postcode'] = $shipping_data['zip'] ?? $user_meta['shipping_postcode'] ?? '';
+            
+            // Also set billing details
+            $user_meta['billing_first_name'] = $shipping_data['firstName'] ?? $user_meta['billing_first_name'] ?? '';
+            $user_meta['billing_last_name'] = $shipping_data['lastName'] ?? $user_meta['billing_last_name'] ?? '';
+        }
+
+        if (isset($data['phone'])) {
+            $user_meta['phone_number'] = trim(strip_tags($data['phone']));
+            $changed_fields[] = 'phone';
+        }
+
+        if (isset($data['custom_fields']) && is_array($data['custom_fields'])) {
+            foreach ($data['custom_fields'] as $key => $value) {
+                $clean_key = preg_replace('/[^a-zA-Z0-9_\-]/', '', $key);
+                $user_meta[$clean_key] = trim(strip_tags($value));
+                $changed_fields[] = 'custom_' . $clean_key;
+            }
+        }
+
+        // Update the user's main name field to match first and last name
+        $first_name = $user_meta['first_name'] ?? $user->first_name ?? '';
+        $last_name = $user_meta['last_name'] ?? $user->last_name ?? '';
+        $user_name = trim($first_name . ' ' . $last_name);
+        
+        $user->update([
+            'name' => $user_name,
+            'first_name' => $user_meta['first_name'] ?? $user->first_name,
+            'last_name' => $user_meta['last_name'] ?? $user->last_name,
+            'phone_number' => $user_meta['phone_number'] ?? $user->phone_number,
+            'date_of_birth' => $data['date_of_birth'] ?? $user->date_of_birth,
+            'shipping_first_name' => $user_meta['shipping_first_name'] ?? $user->shipping_first_name,
+            'shipping_last_name' => $user_meta['shipping_last_name'] ?? $user->shipping_last_name,
+            'shipping_address_1' => $user_meta['shipping_address_1'] ?? $user->shipping_address_1,
+            'shipping_address_2' => $data['shipping_address_2'] ?? $user->shipping_address_2,
+            'shipping_city' => $user_meta['shipping_city'] ?? $user->shipping_city,
+            'shipping_state' => $user_meta['shipping_state'] ?? $user->shipping_state,
+            'shipping_postcode' => $user_meta['shipping_postcode'] ?? $user->shipping_postcode,
+            'shipping_country' => $data['shipping_country'] ?? $user->shipping_country,
+            'meta' => $user_meta
+        ]);
+
+        if (!empty($changed_fields)) {
+            $log_meta_data = ['changed_fields' => $changed_fields];
+            $this->action_log_service->record($user_id, 'profile_updated', 0, $log_meta_data);
+            $this->cdp_service->track($user_id, 'user_profile_updated', $log_meta_data);
+        }
+        
+        return $user->refresh(); // Refresh to get the updated model
+    }
+    
+    public function requestPasswordReset(string $email): void
+    {
+        // Use Laravel's built-in password reset functionality
+        $response = \Illuminate\Support\Facades\Password::sendResetLink(['email' => $email]);
+        
+        if ($response !== \Illuminate\Support\Facades\Password::RESET_LINK_SENT) {
+            throw new Exception('Could not send password reset email');
+        }
+    }
+    
+    public function performPasswordReset(string $email, string $password, string $token): void
+    {
+        $credentials = [
+            'email' => $email,
+            'password' => $password,
+            'password_confirmation' => $password,
+            'token' => $token,
+        ];
+
+        $response = \Illuminate\Support\Facades\Password::reset($credentials, function ($user, $password) {
+            $user->forceFill([
+                'password' => \Illuminate\Support\Facades\Hash::make($password),
+            ])->save();
+        });
+
+        if ($response !== \Illuminate\Support\Facades\Password::PASSWORD_RESET) {
+            throw new Exception('Password reset failed');
+        }
+    }
+
+    /**
+     * Register a user using a registration claim token.
+     *
+     * @param array $data
+     * @return array ['token' => string, 'user' => User]
+     * @throws \Exception
+     */
+    public function registerWithToken(array $data): array
+    {
+        // Prefer delegating to the domain command handler which contains the
+        // canonical business flow for claim-based registration. This keeps
+        // reward processing and side effects in one place.
+        $emailVO = \App\Domain\ValueObjects\EmailAddress::fromString($data['email']);
+        $passwordVO = \App\Domain\ValueObjects\PlainTextPassword::fromString($data['password']);
+        $firstName = $data['firstName'] ?? ($data['first_name'] ?? '');
+        $lastName = $data['lastName'] ?? ($data['last_name'] ?? '');
+        $phone = !empty($data['phone']) ? \App\Domain\ValueObjects\PhoneNumber::fromString($data['phone']) : null;
+        $agreedToTerms = (bool) ($data['agreedToTerms'] ?? ($data['agreed_to_terms'] ?? false));
+        $agreedToMarketing = (bool) ($data['agreedToMarketing'] ?? ($data['agreed_to_marketing'] ?? false));
+        $referralCode = !empty($data['referralCode']) ? \App\Domain\ValueObjects\ReferralCode::fromString($data['referralCode']) : null;
+        $registrationToken = $data['registration_token'] ?? $data['registrationToken'] ?? null;
+
+        if (empty($registrationToken)) {
+            throw new \Exception('registration_token is required', 422);
+        }
+
+        // Perform token consumption and user creation in a DB transaction to avoid
+        // race conditions where the same token could be consumed concurrently.
+        return DB::transaction(function () use (
+            $registrationToken,
+            $emailVO,
+            $passwordVO,
+            $firstName,
+            $lastName,
+            $phone,
+            $agreedToTerms,
+            $agreedToMarketing,
+            $referralCode
+        ) {
+            // Lookup token record with a FOR UPDATE lock to prevent concurrent consumption.
+            $tokenRecord = $this->tokenRepository->findByTokenForUpdate($registrationToken);
+
+            if (!$tokenRecord || $tokenRecord->isUsed()) {
+                throw new \Exception('Invalid or expired registration token.', 403);
+            }
+
+            $claim_code = $tokenRecord->claim_code;
+
+            // Create the user using the service's canonical createUser method.
+            $user = $this->createUser(
+                $emailVO,
+                $passwordVO,
+                $firstName,
+                $lastName,
+                $phone,
+                $agreedToTerms,
+                $agreedToMarketing,
+                $referralCode
+            );
+
+            // Attempt to process the claim code. If there's a product mapping, dispatch
+            // the FirstProductScanned event to trigger first-scan listeners. Failures here
+            // should not prevent user creation; log and continue.
+            try {
+                $product = \App\Models\Product::where('reward_code', $claim_code)->first();
+                if ($product) {
+                    \App\Events\FirstProductScanned::dispatch($user, $product, 0);
+                }
+            } catch (\Throwable $e) {
+                Log::warning('Failed to process claim code after registration: ' . $e->getMessage());
+            }
+
+            // Mark the token used so it cannot be reused. This happens inside the transaction.
+            try {
+                $this->tokenRepository->markUsed($tokenRecord);
+            } catch (\Throwable $e) {
+                Log::warning('Failed to mark registration token used: ' . $e->getMessage());
+            }
+
+            // Return authentication payload
+            return $this->login((string) $emailVO->value, $passwordVO->value);
+        });
     }
 }

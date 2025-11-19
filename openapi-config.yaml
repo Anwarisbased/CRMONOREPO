@@ -1,0 +1,28 @@
+# OpenAPI Generator Configuration for CannaRewards
+generator:
+  name: typescript-axios
+  output: ./frontend/src/api/generated
+  options:
+    - npmName=@cannarewards/api-client
+    - npmVersion=1.0.0
+    - withInterfaces=true
+    - useSingleRequestParameter=true
+    - supportsES6=true
+    - withSeparateModelsAndApi=true
+
+validation:
+  spectral:
+    ruleset: .spectral.yaml
+    format: openapi
+
+mocking:
+  prism:
+    port: 4010
+    spec: openapi.yaml
+
+documentation:
+  redoc:
+    output: docs/api.html
+    title: "CannaRewards API Documentation"
+  swagger-ui:
+    port: 3001

@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Services\OrderService;
+use App\Models\Order;
 use App\Data\OrderData;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class OrderController extends Controller
 {
@@ -16,76 +18,65 @@ class OrderController extends Controller
         $this->orderService = $orderService;
     }
 
+    /**
+     * List user's orders
+     */
     public function index(Request $request)
     {
-        $user = $request->user();
-        $orders = $this->orderService->getUserOrders($user);
-        
-        // Transform the collection of order models to OrderData objects
-        $ordersData = $orders->map(function ($order) {
-            return OrderData::fromModel($order);
-        });
-        
-        // Return in Laravel's standard pagination format
+        // Fetch paginated orders for the authenticated user
+        $orders = Order::where('user_id', $request->user()->id)
+            ->with('items.product')
+            ->latest()
+            ->paginate(15);
+            
+        // Manually construct the paginated response structure to match expected format
         return response()->json([
-            'data' => $ordersData,
+            'data' => $orders->getCollection()->map(function ($order) {
+                return OrderData::from($order);
+            })->toArray(),
             'links' => [
-                'first' => null,
-                'last' => null,
-                'prev' => null,
-                'next' => null
+                'first' => $orders->url(1),
+                'last' => $orders->url($orders->lastPage()),
+                'prev' => $orders->previousPageUrl(),
+                'next' => $orders->nextPageUrl(),
             ],
             'meta' => [
-                'current_page' => 1,
-                'from' => 1,
-                'last_page' => 1,
-                'links' => [],
-                'path' => null,
-                'per_page' => $ordersData->count(),
-                'to' => $ordersData->count(),
-                'total' => $ordersData->count()
+                'current_page' => $orders->currentPage(),
+                'from' => $orders->firstItem(),
+                'last_page' => $orders->lastPage(),
+                'path' => $orders->path(),
+                'per_page' => $orders->perPage(),
+                'to' => $orders->lastItem(),
+                'total' => $orders->total(),
             ]
         ]);
     }
 
-    public function show(Request $request, int $id)
+    /**
+     * Show a specific order
+     */
+    public function show(Order $order)
     {
-        $user = $request->user();
+        // Authorization: Uses a Gate or Policy to check if user can view this order
+        Gate::authorize('view', $order);
         
-        try {
-            $order = $this->orderService->getOrderDetails($user, $id);
-            
-            // Transform the order model to OrderData object
-            $orderData = OrderData::fromModel($order);
-            
-            return response()->json($orderData);
-        } catch (\Exception $e) {
-            return response()->json([
-                'message' => 'Order not found or access denied'
-            ], 404);
-        }
+        // Eager loads relationships
+        $order->load('items.product');
+        
+        // Returns a single resource
+        return OrderData::from($order);
     }
 
-    public function tracking(Request $request, int $id)
+    /**
+     * Return tracking information for an order
+     */
+    public function tracking(Order $order)
     {
-        $user = $request->user();
-        
-        try {
-            $order = $this->orderService->getOrderDetails($user, $id);
-            
-            // Return tracking information for the order
-            return response()->json([
-                'order_id' => $order->id,
-                'order_number' => $order->order_number,
-                'tracking_number' => $order->tracking_number,
-                'status' => $order->status,
-                'shipped_at' => $order->shipped_at,
-                'delivered_at' => $order->delivered_at,
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'message' => 'Order not found or access denied'
-            ], 404);
-        }
+        // Ensure the authenticated user can view this order
+        Gate::authorize('view', $order);
+
+        return response()->json([
+            'trackingNumber' => $order->tracking_number,
+        ]);
     }
 }

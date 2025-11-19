@@ -8,20 +8,36 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class OrderShippedNotification extends Notification
+class OrderShippedNotification extends Notification implements ShouldQueue
 {
     use Queueable;
 
     protected Order $order;
+    
+    // Define a constant for the preference type
+    const NOTIFICATION_TYPE = 'order_updates';
 
     public function __construct(Order $order)
     {
         $this->order = $order;
     }
 
+    /**
+     * Determine which channels to send on based on user preferences.
+     */
     public function via($notifiable): array
     {
-        return ['mail', 'database'];
+        $channels = ['database']; // Always send to in-app notification center
+
+        if ($notifiable->prefersNotification(self::NOTIFICATION_TYPE, 'email')) {
+            $channels[] = 'mail';
+        }
+        if ($notifiable->prefersNotification(self::NOTIFICATION_TYPE, 'push')) {
+            // This assumes a push notification channel like 'fcm' is configured
+            // $channels[] = 'fcm';
+        }
+
+        return $channels;
     }
 
     public function toMail($notifiable): MailMessage
@@ -41,14 +57,13 @@ class OrderShippedNotification extends Notification
                 ->line('Thank you for using CannaRewards!');
     }
 
-    public function toArray($notifiable): array
+    public function toDatabase($notifiable): array
     {
+        // Payload for the in-app notification center
         return [
-            'order_id' => $this->order->id,
-            'order_number' => $this->order->order_number,
-            'status' => $this->order->status,
-            'tracking_number' => $this->order->tracking_number,
-            'message' => 'Your order has been shipped!',
+            'title' => 'Your Order Has Shipped!',
+            'message' => "Your order #{$this->order->order_number} is on its way.",
+            'link' => "/orders/{$this->order->id}", // Frontend link
         ];
     }
 }

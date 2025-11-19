@@ -3,15 +3,17 @@
 namespace App\Services;
 
 use App\Models\User;
-use App\Domain\MetaKeys;
 use App\Domain\ValueObjects\UserId;
 use App\Domain\ValueObjects\Points;
+use Illuminate\Support\Facades\App;
 
 class AchievementRewardService
 {
-    public function __construct()
+    private EconomyService $economyService;
+
+    public function __construct(EconomyService $economyService)
     {
-        // No dependencies needed in simplified version
+        $this->economyService = $economyService;
     }
     
     public function grantReward(UserId $userId, Points $pointsReward, string $reason): void
@@ -20,24 +22,15 @@ class AchievementRewardService
             return; // No reward to grant
         }
         
-        // Simplified approach - directly update user points
+        // Get the user model
         $user = User::find($userId->toInt());
         if (!$user) {
             return; // User not found
         }
         
-        // Update user's points balance using meta keys
-        $currentPoints = $user->meta[MetaKeys::POINTS_BALANCE] ?? 0;
-        $lifetimePoints = $user->meta[MetaKeys::LIFETIME_POINTS] ?? 0;
-        
-        $newPoints = $currentPoints + $pointsReward->toInt();
-        $newLifetimePoints = $lifetimePoints + $pointsReward->toInt();
-        
-        $user->update([
-            'meta' => array_merge($user->meta ?? [], [
-                MetaKeys::POINTS_BALANCE => $newPoints,
-                MetaKeys::LIFETIME_POINTS => $newLifetimePoints
-            ])
-        ]);
+        // Use the EconomyService to properly grant points
+        // The description should reflect that this is from an achievement
+        // Pass the points reward as base points so that rank multiplier is applied
+        $this->economyService->grantPoints($user, $pointsReward->toInt(), $reason);
     }
 }

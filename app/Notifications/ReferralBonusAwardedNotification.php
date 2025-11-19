@@ -8,12 +8,15 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class ReferralBonusAwardedNotification extends Notification
+class ReferralBonusAwardedNotification extends Notification implements ShouldQueue
 {
     use Queueable;
 
     protected $points;
     protected $invitee;
+    
+    // Define a constant for the preference type
+    const NOTIFICATION_TYPE = 'referrals';
 
     /**
      * Create a new notification instance.
@@ -25,13 +28,21 @@ class ReferralBonusAwardedNotification extends Notification
     }
 
     /**
-     * Get the notification's delivery channels.
-     *
-     * @return array<int, string>
+     * Determine which channels to send on based on user preferences.
      */
     public function via(object $notifiable): array
     {
-        return ['database', 'mail'];
+        $channels = ['database']; // Always send to in-app notification center
+
+        if ($notifiable->prefersNotification(self::NOTIFICATION_TYPE, 'email')) {
+            $channels[] = 'mail';
+        }
+        if ($notifiable->prefersNotification(self::NOTIFICATION_TYPE, 'push')) {
+            // This assumes a push notification channel like 'fcm' is configured
+            // $channels[] = 'fcm';
+        }
+
+        return $channels;
     }
 
     /**
@@ -52,13 +63,15 @@ class ReferralBonusAwardedNotification extends Notification
      *
      * @return array<string, mixed>
      */
-    public function toArray(object $notifiable): array
+    public function toDatabase(object $notifiable): array
     {
         return [
+            'title' => 'Referral Bonus Awarded!',
             'message' => "You've earned {$this->points} bonus points for referring {$this->invitee->email}",
             'points' => $this->points,
             'invitee_email' => $this->invitee->email,
-            'type' => 'referral_bonus_awarded'
+            'type' => 'referral_bonus_awarded',
+            'link' => '/dashboard', // Frontend link
         ];
     }
 }

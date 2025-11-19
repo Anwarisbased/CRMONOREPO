@@ -35,7 +35,8 @@ class RankResource extends Resource
                 \Filament\Tables\Actions\BulkActionGroup::make([
                     \Filament\Tables\Actions\DeleteBulkAction::make(),
                 ]),
-            ]);
+            ])
+            ->reorderable('sort_order');
     }
 
     public static function form(Form $form): Form
@@ -46,7 +47,9 @@ class RankResource extends Resource
                 TextInput::make('key')->label('Key (slug)')->required(),
                 TextInput::make('points_required')->numeric()->required()->default(0),
                 TextInput::make('point_multiplier')->numeric()->required()->step(0.1)->default(1.0),
-                TextInput::make('benefits')->nullable(),
+                Forms\Components\KeyValue::make('benefits')
+                    ->label('Benefits (Key-Value pairs)')
+                    ->helperText('Define benefits like: shipping_discount, bonus_points, etc.'),
             ]);
     }
 

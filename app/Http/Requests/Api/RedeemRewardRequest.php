@@ -3,9 +3,6 @@
 namespace App\Http\Requests\Api;
 
 use Illuminate\Foundation\Http\FormRequest;
-use App\Commands\RedeemRewardCommand;
-use App\Domain\ValueObjects\UserId;
-use App\Domain\ValueObjects\ProductId;
 
 class RedeemRewardRequest extends FormRequest
 {
@@ -17,23 +14,13 @@ class RedeemRewardRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'productId' => 'required|integer',
-            'shippingDetails.first_name' => 'required|string',
-            'shippingDetails.last_name' => 'required|string',
-            'shippingDetails.address1' => 'required|string',
-            'shippingDetails.city' => 'required|string',
-            'shippingDetails.state' => 'required|string',
-            'shippingDetails.postcode' => 'required|string',
+            'product_id' => 'required|integer',
+            'shipping_details.first_name' => 'required|string',
+            'shipping_details.last_name' => 'required|string',
+            'shipping_details.address_1' => 'required|string',
+            'shipping_details.city' => 'required|string',
+            'shipping_details.state' => 'required|string',
+            'shipping_details.postcode' => 'required|string',
         ];
-    }
-
-    public function toCommand(): RedeemRewardCommand
-    {
-        $validated = $this->validated();
-        return new RedeemRewardCommand(
-            UserId::fromInt($this->user()->id),
-            ProductId::fromInt($validated['productId']),
-            $validated['shippingDetails']
-        );
     }
 }

@@ -2,11 +2,11 @@
 namespace App\Policies;
 
 use App\Domain\ValueObjects\RewardCode;
-use App\Repositories\RewardCodeRepository;
+use App\Models\RewardCode as RewardCodeModel;
 use Exception;
 
 final class RewardCodeMustBeValidPolicy implements ValidationPolicyInterface {
-    public function __construct(private RewardCodeRepository $rewardCodeRepository) {}
+    public function __construct() {}
     
     /**
      * @param RewardCode $value
@@ -17,8 +17,10 @@ final class RewardCodeMustBeValidPolicy implements ValidationPolicyInterface {
             throw new \InvalidArgumentException('This policy requires a RewardCode object.');
         }
         
-        $codeData = $this->rewardCodeRepository->findValidCode($value);
-        if ($codeData === null) {
+        $codeExists = RewardCodeModel::where('code', $value->value)
+            ->where('is_used', 0)
+            ->exists();
+        if (!$codeExists) {
             throw new Exception("The reward code {$value} is invalid or has already been used.", 409); // 409 Conflict
         }
     }

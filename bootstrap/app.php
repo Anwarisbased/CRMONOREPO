@@ -3,8 +3,18 @@
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Laravel\Horizon\HorizonServiceProvider;
+use App\Providers\ConsoleServiceProvider;
 
 return Application::configure(basePath: dirname(__DIR__))
+    ->withProviders([
+        // Include HorizonServiceProvider if Horizon is installed
+        ...(! class_exists('Laravel\Horizon\HorizonServiceProvider') ? [] : [
+            HorizonServiceProvider::class,
+        ]),
+        // Include ConsoleServiceProvider for scheduled commands
+        ConsoleServiceProvider::class,
+    ])
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         api: __DIR__.'/../routes/api.php',
@@ -14,15 +24,26 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         //
     })
+    ->withSchedule(function (\Illuminate\Console\Scheduling\Schedule $schedule): void {
+        // Schedule the backup command to run daily
+        $schedule->command('backup:run')->daily()->at('02:00')->name('backup');
+        
+        // Schedule cleanup of old backups
+        $schedule->command('backup:clean')->daily()->at('03:00')->name('backup_clean');
+        
+        // Schedule the Laravel command to run every minute (for scheduled tasks)
+        $schedule->command('schedule:run')->everyMinute()->withoutOverlapping();
+    })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Report all exceptions for debugging
         $exceptions->report(function (\Throwable $e) {
-            // Log the exception for debugging
-            \Illuminate\Support\Facades\Log::error('API Exception: ' . $e->getMessage(), [
-                'file' => $e->getFile(),
-                'line' => $e->getLine(),
-                'trace' => $e->getTraceAsString()
-            ]);
+            // Log the exception for debugging using the error_log function as a fallback
+            error_log('API Exception: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
+            
+            // Send to Sentry if configured
+            if (class_exists(\Sentry\Laravel\Integration::class)) {
+                \Sentry\Laravel\Integration::captureUnhandledException($e);
+            }
         });
         
         // Render specific responses for API requests

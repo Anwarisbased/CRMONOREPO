@@ -8,11 +8,14 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class ReferralConversionNotification extends Notification
+class ReferralConversionNotification extends Notification implements ShouldQueue
 {
     use Queueable;
 
     protected $invitee;
+    
+    // Define a constant for the preference type
+    const NOTIFICATION_TYPE = 'referrals';
 
     /**
      * Create a new notification instance.
@@ -23,13 +26,21 @@ class ReferralConversionNotification extends Notification
     }
 
     /**
-     * Get the notification's delivery channels.
-     *
-     * @return array<int, string>
+     * Determine which channels to send on based on user preferences.
      */
     public function via(object $notifiable): array
     {
-        return ['database', 'mail'];
+        $channels = ['database']; // Always send to in-app notification center
+
+        if ($notifiable->prefersNotification(self::NOTIFICATION_TYPE, 'email')) {
+            $channels[] = 'mail';
+        }
+        if ($notifiable->prefersNotification(self::NOTIFICATION_TYPE, 'push')) {
+            // This assumes a push notification channel like 'fcm' is configured
+            // $channels[] = 'fcm';
+        }
+
+        return $channels;
     }
 
     /**
@@ -50,12 +61,14 @@ class ReferralConversionNotification extends Notification
      *
      * @return array<string, mixed>
      */
-    public function toArray(object $notifiable): array
+    public function toDatabase(object $notifiable): array
     {
         return [
+            'title' => 'Referral Converted!',
             'message' => "{$this->invitee->email} has just converted after signing up with your referral code!",
             'invitee_email' => $this->invitee->email,
-            'type' => 'referral_converted'
+            'type' => 'referral_converted',
+            'link' => '/dashboard/referrals', // Frontend link
         ];
     }
 }

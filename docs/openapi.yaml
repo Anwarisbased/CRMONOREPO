@@ -1,40 +1,74 @@
 openapi: 3.0.3
 info:
-  title: CannaRewards Synergy Engine API
-  description: API for the CannaRewards Synergy Engine platform with Customer.io integration and AI-powered personalization
-  version: 1.0.0
+  title: CannaRewards API
+  version: 2.1.0
+  description: Complete API documentation for the CannaRewards loyalty platform
   contact:
-    name: CannaRewards Support
+    name: API Support
     email: support@cannarewards.com
-
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
 servers:
-  - url: https://api.cannarewards.com/v1
+  - url: https://api.cannarewards.com/api
     description: Production server
-  - url: https://staging-api.cannarewards.com/v1
-    description: Staging server
+  - url: https://dev-api.cannarewards.com/api
+    description: Development server
+tags:
+  - name: Authentication
+    description: User authentication endpoints
+  - name: App & Session
+    description: Session management and heartbeat endpoints
+  - name: User Profile & Data
+    description: User profile and personal data endpoints
+  - name: Orders & Redemption
+    description: Order management and redemption endpoints
+  - name: Catalog
+    description: Product catalog endpoints
+  - name: Referrals
+    description: User referral system endpoints
+  - name: Achievements
+    description: User achievement system endpoints
+  - name: Rank Progression
+    description: Rank and loyalty progression endpoints
+  - name: User History
+    description: User activity history endpoints
+  - name: Dashboard
+    description: Dashboard data endpoints
+  - name: Actions
+    description: Action endpoints (claiming, scanning, etc.)
+  - name: Configuration
+    description: App configuration endpoints
+  - name: Static Pages
+    description: Static content pages
+security: []
 
 paths:
-  /auth/login:
+  # Authentication Endpoints
+  /v1/auth/login:
     post:
-      summary: User login
+      operationId: authLogin
       tags:
         - Authentication
+      summary: Login a user
+      description: Authenticate a user and return Sanctum token
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
+              required:
+                - email
+                - password
               properties:
                 email:
                   type: string
                   format: email
+                  example: user@example.com
                 password:
                   type: string
-                  format: password
-              required:
-                - email
-                - password
+                  example: securePassword123
       responses:
         '200':
           description: Successful login
@@ -43,74 +77,299 @@ paths:
               schema:
                 type: object
                 properties:
-                  success:
-                    type: boolean
-                  data:
-                    type: object
-                    properties:
-                      user:
-                        $ref: '#/components/schemas/User'
-                      token:
-                        type: string
-                      ai_profile:
-                        $ref: '#/components/schemas/AIProfile'
-        '401':
-          description: Unauthorized
+                  token:
+                    type: string
+                    description: Sanctum token for authentication
+                    example: 1|defd8d35072c78d16c7d0e9d85260486189a030e8885aa1c235e01817823c148
+                  user_email:
+                    type: string
+                    format: email
+                    example: user@example.com
+                  user_nicename:
+                    type: string
+                    example: JohnDoe
+                  user_display_name:
+                    type: string
+                    example: John Doe
+        '422':
+          description: Invalid credentials
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
-
-  /auth/register:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: The provided credentials are incorrect.
+  /v1/auth/register:
     post:
-      summary: User registration
+      operationId: authRegister
       tags:
         - Authentication
+      summary: Register a new user
+      description: Create a new user account and return Sanctum token
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
+              required:
+                - email
+                - password
+                - password_confirmation
+                - name
               properties:
-                qr_code:
+                email:
                   type: string
-                first_name:
+                  format: email
+                  example: user@example.com
+                password:
                   type: string
-                last_name:
+                  example: securePassword123
+                password_confirmation:
                   type: string
+                  example: securePassword123
+                name:
+                  type: string
+                  example: John Doe
+      responses:
+        '201':
+          description: User registered successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                    description: Sanctum token for authentication
+                    example: 1|defd8d35072c78d16c7d0e9d85260486189a030e8885aa1c235e01817823c148
+                  user_email:
+                    type: string
+                    format: email
+                    example: user@example.com
+                  user_nicename:
+                    type: string
+                    example: JohnDoe
+                  user_display_name:
+                    type: string
+                    example: John Doe
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: The provided data was invalid.
+                  errors:
+                    type: object
+                    additionalProperties:
+                      type: array
+                      items:
+                        type: string
+  /v1/auth/register-with-token:
+    post:
+      operationId: authRegisterWithToken
+      tags:
+        - Authentication
+      summary: Register user with a claim token
+      description: Register a user after scanning a product claim
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+                - firstName
+                - lastName
+                - agreedToTerms
+                - registration_token
+              properties:
                 email:
                   type: string
                   format: email
                 password:
                   type: string
-                address:
+                firstName:
                   type: string
-                address2:
+                lastName:
                   type: string
-                  nullable: true
-                city:
-                  type: string
-                state:
-                  type: string
-                zip:
-                  type: string
-                age_verification:
+                agreedToTerms:
                   type: boolean
+                registration_token:
+                  type: string
+      responses:
+        '200':
+          description: Registration successful, Sanctum token returned.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      token:
+                        type: string
+                      user_email:
+                        type: string
+                        format: email
+                      user_display_name:
+                        type: string
+                      user_nicename:
+                        type: string
+        '400':
+          description: Bad request
+        '422':
+          description: Validation failed
+        '500':
+          description: Internal server error
+  /v1/auth/request-password-reset:
+    post:
+      operationId: authRequestPasswordReset
+      tags:
+        - Authentication
+      summary: Request password reset
+      description: Request a password reset link to be sent to the user's email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
               required:
-                - qr_code
-                - first_name
-                - last_name
+                - email
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: user@example.com
+      responses:
+        '200':
+          description: Password reset link sent if account exists
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: If an account with that email exists, a password reset link has been sent.
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: The given data was invalid.
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: An error occurred while processing your request. Please try again later.
+  /v1/auth/perform-password-reset:
+    post:
+      operationId: authPerformPasswordReset
+      tags:
+        - Authentication
+      summary: Perform password reset
+      description: Reset the user's password using the provided token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - token
                 - email
                 - password
-                - address
-                - city
-                - state
-                - zip
-                - age_verification
+                - password_confirmation
+              properties:
+                token:
+                  type: string
+                  example: abc123resetToken
+                email:
+                  type: string
+                  format: email
+                  example: user@example.com
+                password:
+                  type: string
+                  example: newPassword123
+                password_confirmation:
+                  type: string
+                  example: newPassword123
       responses:
         '200':
-          description: Successful registration
+          description: Password reset successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Your password has been reset successfully. You can now log in with your new password.
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: The given data was invalid.
+        '400':
+          description: Invalid token or other error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+
+  # Session Endpoints
+  /v1/users/me/session:
+    get:
+      operationId: getUsersMeSession
+      tags:
+        - App & Session
+      summary: Get Session Data
+      description: A lightweight 'heartbeat' endpoint. Verifies the user's Sanctum token and returns the minimal data needed to render the authenticated app shell.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: OK
           content:
             application/json:
               schema:
@@ -118,26 +377,616 @@ paths:
                 properties:
                   success:
                     type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/SessionUser'
+        '401':
+          description: Unauthorized
+  /v1/users/me/session/logout:
+    post:
+      operationId: logoutUserSession
+      tags:
+        - App & Session
+      summary: Log out user
+      description: Revokes the current Sanctum authentication token
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Successfully logged out
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Successfully logged out
+        '401':
+          description: Unauthorized
+  /v1/users/me/profile:
+    get:
+      operationId: getUsersMeProfile
+      tags:
+        - User Profile & Data
+      summary: Get User Profile
+      description: Retrieve the complete profile data for the authenticated user
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/UserProfile'
+        '401':
+          description: Unauthorized
+    post:
+      operationId: updateUsersMeProfile
+      tags:
+        - User Profile & Data
+      summary: Update User Profile
+      description: Update the profile data for the authenticated user
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserProfileInput'
+      responses:
+        '200':
+          description: Profile updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/UserProfile'
+        '401':
+          description: Unauthorized
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  message:
+                    type: string
+                    example: The given data was invalid.
+                  errors:
+                    type: object
+                    additionalProperties:
+                      type: array
+                      items:
+                        type: string
+
+  # Orders and Redemption Endpoints
+  /v1/actions/redeem:
+    post:
+      operationId: redeemReward
+      tags:
+        - Orders & Redemption
+      summary: Redeem a Reward
+      description: Process a request to redeem points for a reward
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - productId
+              properties:
+                productId:
+                  type: integer
+                  example: 82
+                shippingDetails:
+                  $ref: '#/components/schemas/ShippingAddress'
+      responses:
+        '200':
+          description: Redemption successful.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
                   data:
                     type: object
                     properties:
-                      user:
-                        $ref: '#/components/schemas/User'
-                      referral_code:
-                        type: string
+                      order_id:
+                        type: integer
+                        example: 12345
+                      new_points_balance:
+                        type: integer
+                        example: 800
+        '401':
+          description: Unauthorized
+        '402':
+          description: Insufficient points.
+        '403':
+          description: Forbidden
+  /v1/orders/{id}:
+    get:
+      operationId: getOrderById
+      tags:
+        - Orders & Redemption
+      summary: Get Order Details
+      description: Get details for a specific order
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Order ID
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Order'
+        '401':
+          description: Unauthorized
+        '404':
+          description: Order not found
+  /v1/orders/{id}/tracking:
+    get:
+      operationId: getOrderTracking
+      tags:
+        - Orders & Redemption
+      summary: Get Order Tracking
+      description: Get tracking information for a specific order
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Order ID
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/OrderTracking'
+        '401':
+          description: Unauthorized
+        '404':
+          description: Order not found
+  /v1/orders:
+    get:
+      operationId: getUsersMeOrdersV1
+      tags:
+        - Orders & Redemption
+      summary: Get User's Orders (v1)
+      description: Get the list of orders for the authenticated user (v1 API)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      orders:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Order'
+        '401':
+          description: Unauthorized
+  /v1/orders/redeemed:
+    get:
+      operationId: getUsersRedeemedOrders
+      tags:
+        - Orders & Redemption
+      summary: Get User's Redeemed Orders
+      description: Retrieve all orders that have been redeemed by the authenticated user
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      orders:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Order'
+        '401':
+          description: Unauthorized
+  # (legacy duplicate of /v1/actions/redeem removed — consolidated into the primary /v1/actions/redeem operation)
+
+  # Catalog Endpoints
+  /v1/catalog/products:
+    get:
+      operationId: getCatalogProducts
+      tags:
+        - Catalog
+      summary: Get All Products
+      description: Get all available reward products
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      products:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Product'
+        '401':
+          description: Unauthorized
+  /v1/catalog/products/{id}:
+    get:
+      operationId: getCatalogProductById
+      tags:
+        - Catalog
+      summary: Get Product Details
+      description: Get details for a specific product
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Product ID
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Product'
+        '401':
+          description: Unauthorized
+        '404':
+          description: Product not found
+  /v1/catalog/products/v2:
+    get:
+      operationId: getCatalogProductsEligibility
+      tags:
+        - Catalog
+      summary: Get All Products (v2)
+      description: Get all available reward products with eligibility information
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      products:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Product'
+        '401':
+          description: Unauthorized
+  /v1/catalog/products/{id}/v2:
+    get:
+      operationId: getCatalogProductByIdEligibility
+      tags:
+        - Catalog
+      summary: Get Product Details (v2)
+      description: Get details for a specific product with eligibility information
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Product ID
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Product'
+        '401':
+          description: Unauthorized
+        '404':
+          description: Product not found
+  /v1/catalog/categories:
+    get:
+      operationId: getCatalogCategories
+      tags:
+        - Catalog
+      summary: Get All Categories
+      description: Get all product categories
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      categories:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Category'
+        '401':
+          description: Unauthorized
+  /v1/catalog/featured:
+    get:
+      operationId: getFeaturedProducts
+      tags:
+        - Catalog
+      summary: Get Featured Products
+      description: Get featured reward products
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      products:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Product'
+        '401':
+          description: Unauthorized
+  /v1/catalog/new:
+    get:
+      operationId: getNewProducts
+      tags:
+        - Catalog
+      summary: Get New Products
+      description: Get new reward products
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      products:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Product'
+        '401':
+          description: Unauthorized
+
+  # Referral Endpoints
+  /v1/users/me/referrals:
+    get:
+      operationId: getUsersMeReferrals
+      tags:
+        - Referrals
+      summary: Get User Referrals
+      description: Get the list of referrals made by the authenticated user
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      referrals:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Referral'
+        '401':
+          description: Unauthorized
+  /v1/users/me/referrals/nudge:
+    post:
+      operationId: getNudgeOptions
+      tags:
+        - Referrals
+      summary: Get Nudge Options
+      description: Get options for nudging referrals
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      options:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/NudgeOption'
+        '401':
+          description: Unauthorized
+  /v1/users/me/referrals/process:
+    post:
+      operationId: processReferral
+      tags:
+        - Referrals
+      summary: Process Referral
+      description: Process a referral action
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - referralId
+                - action
+              properties:
+                referralId:
+                  type: integer
+                  example: 123
+                action:
+                  type: string
+                  enum: [send_reminder, mark_completed]
+                  example: send_reminder
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
                       message:
                         type: string
+                        example: Referral processed successfully
+        '401':
+          description: Unauthorized
 
-  /users/me:
+  # Achievement Endpoints
+  /v1/users/me/achievements:
     get:
-      summary: Get current user profile
+      operationId: getUsersMeAchievements
       tags:
-        - Users
+        - Achievements
+      summary: Get User Achievements
+      description: Get all achievements for the authenticated user
       security:
         - bearerAuth: []
       responses:
         '200':
-          description: Current user profile
+          description: OK
           content:
             application/json:
               schema:
@@ -145,67 +994,29 @@ paths:
                 properties:
                   success:
                     type: boolean
-                  data:
-                    $ref: '#/components/schemas/User'
-
-  /users/me/dashboard:
-    get:
-      summary: Get user dashboard data
-      tags:
-        - Users
-      security:
-        - bearerAuth: []
-      responses:
-        '200':
-          description: Dashboard data
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
+                    example: true
                   data:
                     type: object
                     properties:
-                      user:
-                        $ref: '#/components/schemas/User'
                       achievements:
                         type: array
                         items:
                           $ref: '#/components/schemas/Achievement'
-                      ai_profile:
-                        $ref: '#/components/schemas/AIProfile'
-                      next_best_actions:
-                        type: array
-                        items:
-                          $ref: '#/components/schemas/NextBestAction'
-                      pwa_cards:
-                        type: array
-                        items:
-                          $ref: '#/components/schemas/PWACard'
-
-  /scans:
-    post:
-      summary: Process product scan
+        '401':
+          description: Unauthorized
+        
+  /v1/users/me/achievements/locked:
+    get:
+      operationId: getUsersMeAchievementsLocked
       tags:
-        - Scans
+        - Achievements
+      summary: Get Locked Achievements
+      description: Get achievements that the user has not yet achieved
       security:
         - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                qr_code:
-                  type: string
-              required:
-                - qr_code
       responses:
         '200':
-          description: Scan processed successfully
+          description: OK
           content:
             application/json:
               schema:
@@ -213,28 +1024,28 @@ paths:
                 properties:
                   success:
                     type: boolean
+                    example: true
                   data:
                     type: object
                     properties:
-                      points_earned:
-                        type: integer
-                      new_balance:
-                        type: integer
-                      achievement_unlocked:
-                        $ref: '#/components/schemas/Achievement'
-                      product:
-                        $ref: '#/components/schemas/Product'
-
-  /referrals/me:
+                      achievements:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Achievement'
+        '401':
+          description: Unauthorized
+  /v1/users/me/achievements/progress:
     get:
-      summary: Get user's referral information
+      operationId: getUsersMeAchievementsProgress
       tags:
-        - Referrals
+        - Achievements
+      summary: Get Achievement Progress
+      description: Get progress information for user's achievements
       security:
         - bearerAuth: []
       responses:
         '200':
-          description: Referral information
+          description: OK
           content:
             application/json:
               schema:
@@ -242,19 +1053,28 @@ paths:
                 properties:
                   success:
                     type: boolean
+                    example: true
                   data:
-                    $ref: '#/components/schemas/Referral'
-
-  /wishlist:
+                    type: object
+                    properties:
+                      progress:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/AchievementProgress'
+        '401':
+          description: Unauthorized
+  /v1/achievements:
     get:
-      summary: Get user's wishlist
+      operationId: getAchievements
       tags:
-        - Wishlist
+        - Achievements
+      summary: Get All Achievements
+      description: Get all available achievements
       security:
         - bearerAuth: []
       responses:
         '200':
-          description: User's wishlist
+          description: OK
           content:
             application/json:
               schema:
@@ -262,14 +1082,164 @@ paths:
                 properties:
                   success:
                     type: boolean
+                    example: true
                   data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/WishlistItem'
+                    type: object
+                    properties:
+                      achievements:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Achievement'
+        '401':
+          description: Unauthorized
+
+  # Rank Progression Endpoints
+  /v1/users/me/rank:
+    get:
+      operationId: getUsersMeRank
+      tags:
+        - Rank Progression
+      summary: Get User's Rank
+      description: Get the current rank for the authenticated user
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Rank'
+        '401':
+          description: Unauthorized
+  /v1/users/{id}/rank:
+    get:
+      operationId: getUserRankById
+      tags:
+        - Rank Progression
+      summary: Get User's Rank (by ID)
+      description: Get the rank for a specific user
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: User ID
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Rank'
+        '401':
+          description: Unauthorized
+  /v1/ranks:
+    get:
+      operationId: getUsersRanks
+      tags:
+        - Rank Progression
+      summary: Get All Ranks
+      description: Get all available ranks in the system
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      ranks:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Rank'
+        '401':
+          description: Unauthorized
+  /v1/users/me/history:
+    get:
+      operationId: getUsersMeHistory
+      tags:
+        - User History
+      summary: Get User History
+      description: Get the history of activities for the authenticated user
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      history:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/HistoryItem'
+        '401':
+          description: Unauthorized
+
+  # Dashboard Endpoints
+  /v1/users/me/dashboard:
+    get:
+      operationId: getUsersMeDashboard
+      tags:
+        - Dashboard
+      summary: Get Dashboard Data
+      description: Get data for the user's dashboard
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/DashboardData'
+        '401':
+          description: Unauthorized
+
+  # Actions Endpoints
+  /v1/actions/claim:
     post:
-      summary: Add item to wishlist
+      operationId: processClaim
       tags:
-        - Wishlist
+        - Actions
+      summary: Process a Product Scan
+      description: Process a claim for a user who is already authenticated
       security:
         - bearerAuth: []
       requestBody:
@@ -278,359 +1248,650 @@ paths:
           application/json:
             schema:
               type: object
-              properties:
-                product_id:
-                  type: integer
               required:
-                - product_id
-      responses:
-        '200':
-          description: Item added to wishlist
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                  data:
-                    $ref: '#/components/schemas/WishlistItem'
-
-  /pwa-cards:
-    get:
-      summary: Get personalized PWA cards based on AI insights
-      tags:
-        - PWA
-      security:
-        - bearerAuth: []
-      responses:
-        '200':
-          description: Personalized PWA cards
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                  data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/PWACard'
-
-  /next-best-actions:
-    get:
-      summary: Get next best actions based on AI insights
-      tags:
-        - Personalization
-      security:
-        - bearerAuth: []
-      responses:
-        '200':
-          description: Next best actions
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                  data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/NextBestAction'
-
-  /events/track:
-    post:
-      summary: Track user event for Customer.io
-      tags:
-        - Events
-      security:
-        - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
+                - code
               properties:
-                name:
+                code:
                   type: string
-                  description: Event name
-                data:
-                  type: object
-                  description: Event data payload
-              required:
-                - name
-                - data
+                  example: ABC123XYZ
       responses:
         '200':
-          description: Event tracked successfully
-
-  /webhooks/customer-io:
+          description: Claim processed successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+                        example: Product claim processed successfully
+        '400':
+          description: Invalid code or other error
+        '401':
+          description: Unauthorized
+  /v1/unauthenticated/claim:
     post:
-      summary: Receive Customer.io webhook
+      operationId: processUnauthenticatedClaim
       tags:
-        - Webhooks
+        - Actions
+      summary: Process an Unauthenticated Product Scan
+      description: Process a claim for a user who is not yet authenticated
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
+              required:
+                - code
               properties:
-                user_id:
-                  type: integer
-                predictions:
-                  type: object
-                  additionalProperties: true
+                code:
+                  type: string
+                  example: ABC123XYZ
       responses:
         '200':
-          description: Webhook processed successfully
-
-  /theme/config:
-    get:
-      summary: Get brand theme configuration
-      tags:
-        - Theme
-      responses:
-        '200':
-          description: Theme configuration
+          description: Code is valid, registration is required.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThemeConfig'
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      status:
+                        type: string
+                        example: 'registration_required'
+                      registration_token:
+                        type: string
+                      reward_preview:
+                        type: object
+                        properties:
+                          id:
+                            type: integer
+                          name:
+                            type: string
+                          image:
+                            type: string
+                            format: uri
+        '400':
+          description: Invalid code or other error
+        '401':
+          description: Unauthorized
+
+  # Configuration Endpoints
+  /v1/config:
+    get:
+      operationId: getAppConfig
+      tags:
+        - Configuration
+      summary: Get App Configuration
+      description: Get configuration parameters for the app
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/AppConfig'
+        '401':
+          description: Unauthorized
+        '500':
+          description: Server error
+
+  # Static Page Endpoints
+  /v1/pages/{slug}:
+    get:
+      operationId: getStaticPageBySlug
+      tags:
+        - Static Pages
+      summary: Get Static Page
+      description: Get content for a static page by slug
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          description: Page slug
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/StaticPage'
+        '404':
+          description: Page not found
 
 components:
+  schemas:
+    SessionUser:
+      type: object
+      description: A lightweight object representing the core data for an authenticated user's session.
+      properties:
+        id:
+          type: integer
+          example: 123
+        firstName:
+          type: string
+          example: Jane
+          nullable: true
+        lastName:
+          type: string
+          example: Doe
+          nullable: true
+        '401':
+          description: Unauthorized
+        email:
+          type: string
+          format: email
+          example: jane.doe@example.com
+        points_balance:
+          type: integer
+          example: 1250
+        rank:
+          type: object
+          description: The user's current rank.
+          properties:
+            key:
+              type: string
+              example: silver
+            name:
+              type: string
+              example: Silver
+        shipping:
+          type: object
+          properties:
+            first_name:
+              type: string
+            last_name:
+              type: string
+            address_1:
+              type: string
+            city:
+              type: string
+            state:
+              type: string
+            postcode:
+              type: string
+        referral_code:
+          type: string
+          example: JANE1A2B
+          nullable: true
+        onboarding_quest_step:
+          type: integer
+          description: Tracks the user's progress in the onboarding flow.
+          example: 2
+        feature_flags:
+          type: object
+          description: Flags for A/B testing frontend features.
+          example:
+            dashboard_version: B
+    UserProfile:
+      type: object
+      description: Complete user profile information
+      properties:
+        id:
+          type: integer
+          example: 123
+        name:
+          type: string
+          example: Jane Doe
+        email:
+          type: string
+          format: email
+          example: jane.doe@example.com
+        current_points:
+          type: integer
+          example: 1250
+        lifetime_points:
+          type: integer
+          example: 5000
+        rank:
+          type: string
+          example: "Silver"
+        join_date:
+          type: string
+          format: date
+          example: "2023-01-15"
+        referral_code:
+          type: string
+          example: "JANE1A2B"
+          nullable: true
+        referred_by:
+          type: string
+          example: "JOHN3C4D"
+          nullable: true
+        settings:
+          type: object
+          properties:
+            notifications:
+              type: object
+              properties:
+                email:
+                  type: boolean
+                  example: true
+                push:
+                  type: boolean
+                  example: true
+                sms:
+                  type: boolean
+                  example: false
+            privacy:
+              type: object
+              properties:
+                profile_public:
+                  type: boolean
+                  example: false
+                achievements_visible:
+                  type: boolean
+                  example: true
+    UserProfileInput:
+      type: object
+      description: Input data for updating user profile
+      properties:
+        name:
+          type: string
+          example: Jane Smith
+        shipping:
+          $ref: '#/components/schemas/ShippingAddress'
+        settings:
+          type: object
+          properties:
+            notifications:
+              type: object
+              properties:
+                email:
+                  type: boolean
+                  example: true
+                push:
+                  type: boolean
+                  example: true
+                sms:
+                  type: boolean
+                  example: false
+            privacy:
+              type: object
+              properties:
+                profile_public:
+                  type: boolean
+                  example: false
+                achievements_visible:
+                  type: boolean
+                  example: true
+    Rank:
+      type: object
+      description: Represents a single rank or tier in the loyalty program.
+      properties:
+        key:
+          type: string
+          description: The unique, machine-readable key for the rank.
+          example: gold
+        name:
+          type: string
+          description: The human-readable name of the rank.
+          example: Gold
+        points:
+          type: integer
+          description: The lifetime points required to achieve this rank.
+          example: 5000
+        point_multiplier:
+          type: number
+          format: float
+          description: The point earning multiplier for this rank.
+          example: 1.5
+    ShippingAddress:
+      type: object
+      description: A standard shipping address object.
+      required:
+        - first_name
+        - last_name
+        - address_1
+        - city
+        - state
+        - postcode
+      properties:
+        first_name:
+          type: string
+          example: Jane
+        last_name:
+          type: string
+          example: Doe
+        address_1:
+          type: string
+          example: 123 Main St
+        city:
+          type: string
+          example: Anytown
+        state:
+          type: string
+          example: CA
+        postcode:
+          type: string
+          example: "90210"
+    Order:
+      type: object
+      description: Represents a single redeemed order.
+      properties:
+        orderId:
+          type: integer
+        date:
+          type: string
+          format: date
+        status:
+          type: string
+        items:
+          type: string
+        imageUrl:
+          type: string
+          format: uri
+    OrderTracking:
+      type: object
+      description: Tracking information for an order
+      properties:
+        order_id:
+          type: integer
+          example: 12345
+        status:
+          type: string
+          enum: [pending, processing, shipped, delivered, cancelled]
+          example: shipped
+        tracking_number:
+          type: string
+          example: 1Z999AA1234567890
+        carrier:
+          type: string
+          example: UPS
+        estimated_delivery:
+          type: string
+          format: date
+          example: "2023-10-15"
+        updates:
+          type: array
+          items:
+            type: object
+            properties:
+              timestamp:
+                type: string
+                format: date-time
+                example: "2023-10-01T10:00:00Z"
+              status:
+                type: string
+                example: "Shipped"
+              location:
+                type: string
+                example: "New York, NY"
+              details:
+                type: string
+                example: "Package has left the facility"
+    Product:
+      type: object
+      description: A reward product that can be redeemed
+      properties:
+        id:
+          type: integer
+          example: 42
+        name:
+          type: string
+          example: Premium Vape Cartridge
+        description:
+          type: string
+          example: "High-quality vape cartridge with premium cannabis oil"
+        points_required:
+          type: integer
+          example: 500
+        image_url:
+          type: string
+          format: uri
+          example: "https://example.com/images/product-42.jpg"
+        category:
+          type: string
+          example: "Vape Accessories"
+        available_quantity:
+          type: integer
+          example: 100
+        eligibility:
+          type: object
+          properties:
+            can_redeem:
+              type: boolean
+              example: true
+            reason:
+              type: string
+              example: "User has sufficient points"
+              nullable: true
+    Category:
+      type: object
+      description: A product category
+      properties:
+        id:
+          type: integer
+          example: 3
+        name:
+          type: string
+          example: "Vape Accessories"
+        description:
+          type: string
+          example: "Accessories for vaping devices"
+    Referral:
+      type: object
+      description: A referral made by a user
+      properties:
+        id:
+          type: integer
+          example: 123
+        referred_user:
+          type: object
+          properties: {}
+          nullable: true
+          description: The user that was referred (null if not registered yet)
+          allOf:
+            - $ref: '#/components/schemas/UserProfile'
+        email:
+          type: string
+          format: email
+          example: friend@example.com
+        status:
+          type: string
+          enum: [pending, registered, qualified, completed]
+          example: registered
+        points_earned:
+          type: integer
+          example: 100
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          example: "2023-09-15T10:00:00Z"
+    NudgeOption:
+      type: object
+      description: An option for nudging a referral
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: "Send reminder email"
+        description:
+          type: string
+          example: "Send a friendly reminder to your friend to complete registration"
+        cost:
+          type: integer
+          example: 0
+          description: Points cost to use this nudge option
+    Achievement:
+      type: object
+      description: An achievement that a user can earn
+      properties:
+        id:
+          type: integer
+          example: 5
+        name:
+          type: string
+          example: "First Reward"
+        description:
+          type: string
+          example: "Redeem your first reward"
+        completed:
+          type: boolean
+          example: true
+        progress:
+          type: number
+          format: float
+          example: 1.0
+        target:
+          type: number
+          example: 1
+        pointsReward:
+          type: integer
+          example: 100
+        rarity:
+          type: string
+          enum: [common, uncommon, rare, epic, legendary]
+          example: common
+        badge:
+          type: string
+          example: "first-reward-badge.png"
+    AchievementProgress:
+      type: object
+      description: Progress information for an achievement
+      properties:
+        id:
+          type: integer
+          example: 5
+        name:
+          type: string
+          example: "First Reward"
+        progress:
+          type: number
+          format: float
+          example: 0.75
+        target:
+          type: number
+          example: 1
+        current:
+          type: number
+          example: 3
+        completed:
+          type: boolean
+          example: false
+    HistoryItem:
+      type: object
+      description: An item in the user's history
+      properties:
+        id:
+          type: integer
+          example: 12345
+        type:
+          type: string
+          enum: [points_earned, points_spent, achievement_unlocked, referral_made, referral_completed]
+          example: "points_earned"
+        description:
+          type: string
+          example: "Earned 50 points for completing survey"
+        points:
+          type: integer
+          example: 50
+        timestamp:
+          type: string
+          format: date-time
+          example: "2023-09-15T10:00:00Z"
+        related_id:
+          type: integer
+          example: 67890
+          description: ID of the related entity (achievement ID, order ID, etc.)
+          nullable: true
+    DashboardData:
+      type: object
+      description: Data for the user's dashboard
+      properties:
+        points_balance:
+          type: integer
+          example: 1250
+        recent_achievements:
+          type: array
+          items:
+            $ref: '#/components/schemas/Achievement'
+        recent_orders:
+          type: array
+          items:
+            $ref: '#/components/schemas/Order'
+        next_rank:
+          type: object
+          properties: {}
+          nullable: true
+          description: The next rank in the progression (null if at the highest rank)
+          allOf:
+            - $ref: '#/components/schemas/Rank'
+        points_to_next_rank:
+          type: integer
+          example: 250
+          description: Points needed to reach the next rank
+    AppConfig:
+      type: object
+      description: Configuration parameters for the app
+      properties:
+        app_name:
+          type: string
+          example: "CannaRewards"
+        version:
+          type: string
+          example: "2.1.0"
+        support_email:
+          type: string
+          format: email
+          example: "support@cannarewards.com"
+        features:
+          type: object
+          additionalProperties:
+            type: boolean
+          example:
+            referral_program: true
+            achievement_system: true
+            tiered_rewards: true
+    StaticPage:
+      type: object
+      description: Content for a static page
+      properties:
+        slug:
+          type: string
+          example: "terms-of-service"
+        title:
+          type: string
+          example: "Terms of Service"
+        content:
+          type: string
+          example: "<h1>Terms of Service</h1><p>By using this service...</p>"
+        updated_at:
+          type: string
+          format: date-time
+          example: "2023-08-20T14:30:00Z"
+
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
-      bearerFormat: JWT
-
-  schemas:
-    User:
-      type: object
-      properties:
-        id:
-          type: integer
-        email:
-          type: string
-          format: email
-        first_name:
-          type: string
-        last_name:
-          type: string
-        phone_number:
-          type: string
-        points_balance:
-          type: integer
-        lifetime_points:
-          type: integer
-        current_rank_key:
-          type: string
-        referral_code:
-          type: string
-        created_at:
-          type: string
-          format: date-time
-
-    Product:
-      type: object
-      properties:
-        id:
-          type: integer
-        brand_id:
-          type: integer
-        sku:
-          type: string
-        name:
-          type: string
-        msrp:
-          type: number
-          format: decimal
-        points_award:
-          type: integer
-        product_line:
-          type: string
-        product_form:
-          type: string
-        strain_name:
-          type: string
-        strain_type:
-          type: string
-        potency_thc_percent:
-          type: number
-          format: decimal
-        potency_cbd_percent:
-          type: number
-          format: decimal
-        dominant_terpene:
-          type: string
-        tags:
-          type: array
-          items:
-            type: string
-
-    Achievement:
-      type: object
-      properties:
-        id:
-          type: string
-        name:
-          type: string
-        description:
-          type: string
-        completed:
-          type: boolean
-        progress:
-          type: integer
-        target:
-          type: integer
-        points_reward:
-          type: integer
-        rarity:
-          type: string
-          enum: [common, uncommon, rare, epic, legendary]
-        badge:
-          type: string
-
-    AIProfile:
-      type: object
-      properties:
-        churn_probability:
-          type: number
-          format: decimal
-        predicted_lifetime_value:
-          type: number
-          format: decimal
-        engagement_score:
-          type: number
-          format: decimal
-        product_affinity_scores:
-          type: object
-          additionalProperties:
-            type: number
-        purchase_probability:
-          type: number
-          format: decimal
-        recommended_segment:
-          type: string
-        next_best_action:
-          type: string
-        calculated_at:
-          type: string
-          format: date-time
-
-    Referral:
-      type: object
-      properties:
-        referral_code:
-          type: string
-        total_referrals_completed:
-          type: integer
-        points_awarded:
-          type: integer
-
-    WishlistItem:
-      type: object
-      properties:
-        id:
-          type: integer
-        product:
-          $ref: '#/components/schemas/Product'
-        points_needed:
-          type: integer
-        referrals_needed:
-          type: integer
-        added_at:
-          type: string
-          format: date-time
-
-    PWACard:
-      type: object
-      properties:
-        id:
-          type: string
-        type:
-          type: string
-          enum: [achievement, referral, wishlist, recommendation]
-        title:
-          type: string
-        description:
-          type: string
-        action:
-          type: object
-          properties:
-            text:
-              type: string
-            url:
-              type: string
-            type:
-              type: string
-              enum: [primary, secondary]
-        priority:
-          type: integer
-        relevance:
-          type: object
-          additionalProperties: true
-
-    NextBestAction:
-      type: object
-      properties:
-        action_type:
-          type: string
-        title:
-          type: string
-        description:
-          type: string
-        predicted_value:
-          type: number
-          format: decimal
-        priority:
-          type: integer
-
-    ThemeConfig:
-      type: object
-      properties:
-        primary:
-          type: object
-          additionalProperties:
-            type: string
-        secondary:
-          type: object
-          additionalProperties:
-            type: string
-        background:
-          type: string
-        card:
-          type: string
-        borderRadius:
-          type: object
-          additionalProperties:
-            type: string
-        typography:
-          type: object
-          properties:
-            fontFamily:
-              type: string
-            fontSize:
-              type: object
-              additionalProperties:
-                type: string
-            fontWeight:
-              type: object
-              additionalProperties:
-                type: string
-
-    ErrorResponse:
-      type: object
-      properties:
-        success:
-          type: boolean
-          example: false
-        message:
-          type: string
-        errors:
-          type: object
-          additionalProperties: true
+      bearerFormat: Sanctum

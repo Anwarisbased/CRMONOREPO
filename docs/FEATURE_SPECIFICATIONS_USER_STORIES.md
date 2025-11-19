@@ -37,7 +37,7 @@ This document specifies the feature requirements for the CannaRewards Synergy En
 - System sends user session started event to Customer.io
 
 **Technical Specifications:**
-- API Endpoint: `POST /api/auth/login`
+- API Endpoint: `POST /api/v1/auth/login`
 - Request: `{email: string, password: string}`
 - Response: `{success: boolean, data: {user: object, token: string}}`
 

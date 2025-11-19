@@ -2,6 +2,8 @@
 
 namespace App\Events;
 
+use App\Models\User;
+use App\Models\Order;
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PresenceChannel;
@@ -14,14 +16,16 @@ class RewardRedeemed
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
-    public array $context;
+    public User $user;
+    public Order $order;
 
     /**
      * Create a new event instance.
      */
-    public function __construct(array $context)
+    public function __construct(User $user, Order $order)
     {
-        $this->context = $context;
+        $this->user = $user;
+        $this->order = $order;
     }
 
     /**

@@ -2,13 +2,15 @@
 
 namespace App\Commands;
 
-use App\Domain\ValueObjects\EmailAddress;
-use App\Domain\ValueObjects\PlainTextPassword;
-
-class LoginUserCommand
+/**
+ * Deprecated placeholder for LoginUserCommand.
+ *
+ * Use App\Services\UserService::login() directly.
+ */
+final class LoginUserCommand
 {
-    public function __construct(
-        public EmailAddress $email,
-        public PlainTextPassword $password
-    ) {}
+    public function __construct()
+    {
+        throw new \BadMethodCallException('LoginUserCommand has been removed. Use App\\Services\\UserService::login() instead.');
+    }
 }

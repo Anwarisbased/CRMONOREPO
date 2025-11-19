@@ -24,6 +24,6 @@ class FirstScanBonusListener
      */
     public function handle(FirstProductScanned $event): void
     {
-        $this->firstScanBonusService->awardWelcomeGift($event->context);
+        $this->firstScanBonusService->awardWelcomeGift($event->user);
     }
 }

@@ -2,11 +2,10 @@
 namespace App\Policies;
 
 use App\Domain\ValueObjects\Sku;
-use App\Repositories\ProductRepository;
 use Exception;
 
 final class ProductMustExistForSkuPolicy implements ValidationPolicyInterface {
-    public function __construct(private ProductRepository $productRepository) {}
+    public function __construct() {}
 
     /**
      * @param Sku $value
@@ -17,8 +16,7 @@ final class ProductMustExistForSkuPolicy implements ValidationPolicyInterface {
             throw new \InvalidArgumentException('This policy requires a Sku object.');
         }
 
-        $productId = $this->productRepository->findIdBySku($value);
-        if ($productId === null) {
+        if (!\App\Models\Product::where('sku', $value->value)->exists()) {
             throw new Exception("The SKU {$value} does not correspond to an actual product.", 404); // 404 Not Found
         }
     }

@@ -3,28 +3,30 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Services\UserService;
-use App\Domain\ValueObjects\UserId;
+use App\Services\DashboardService;
+use App\Data\DashboardData;
 use Illuminate\Http\Request;
-use App\Data\UserData;
 
-/**
- * Dashboard Controller
- * 
- * This controller handles user dashboard data.
- * NOTE: The UserService currently returns DTO/array data rather than
- * standardized Data objects. This is an area for future improvement.
- * 
- * All responses follow Laravel's standard format
- */
 class DashboardController extends Controller
 {
-    public function __construct(private UserService $userService) {}
+    private DashboardService $dashboardService;
 
-    public function getDashboardData(Request $request)
+    public function __construct(DashboardService $dashboardService)
     {
-        $dashboardData = $this->userService->get_user_dashboard_data(UserId::fromInt($request->user()->id));
-        
-        return response()->json($dashboardData);
+        $this->dashboardService = $dashboardService;
+    }
+
+    /**
+     * Get the user dashboard data
+     */
+    public function __invoke(Request $request)
+    {
+        $dashboardDataArray = $this->dashboardService->getDashboardData($request->user());
+        return new DashboardData(
+            user: $dashboardDataArray['user'],
+            rankProgress: $dashboardDataArray['rank_progress'],
+            engagementMetrics: $dashboardDataArray['engagement_metrics'],
+            recentActivity: $dashboardDataArray['recent_activity']
+        );
     }
 }

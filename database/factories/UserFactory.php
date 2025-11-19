@@ -23,14 +23,20 @@ class UserFactory extends Factory
      */
     public function definition(): array
     {
+        $firstName = fake()->firstName();
+        $lastName = fake()->lastName();
+        
         return [
-            'name' => fake()->name(),
+            'name' => $firstName . ' ' . $lastName,
+            'first_name' => $firstName,
+            'last_name' => $lastName,
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
             'current_rank_key' => 'member',  // Default to member rank
             'lifetime_points' => 0,          // Default to 0 lifetime points
+            'points_balance' => 0,           // Default to 0 points balance
         ];
     }
 

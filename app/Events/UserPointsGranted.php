@@ -2,6 +2,7 @@
 
 namespace App\Events;
 
+use App\Models\User;
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PresenceChannel;
@@ -14,14 +15,18 @@ class UserPointsGranted
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
-    public array $payload;
+    public User $user;
+    public int $finalPoints;
+    public int $newLifetimePoints;
 
     /**
      * Create a new event instance.
      */
-    public function __construct(array $payload)
+    public function __construct(User $user, int $finalPoints, int $newLifetimePoints)
     {
-        $this->payload = $payload;
+        $this->user = $user;
+        $this->finalPoints = $finalPoints;
+        $this->newLifetimePoints = $newLifetimePoints;
     }
 
     /**

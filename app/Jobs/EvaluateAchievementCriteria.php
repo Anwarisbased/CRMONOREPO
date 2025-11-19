@@ -28,6 +28,6 @@ class EvaluateAchievementCriteria implements ShouldQueue
 
     public function handle(AchievementService $achievementService)
     {
-        $achievementService->evaluateAchievements($this->user, $this->event, $this->context);
+        $achievementService->evaluateEvent($this->user, $this->event, $this->context);
     }
 }

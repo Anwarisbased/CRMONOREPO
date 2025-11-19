@@ -2,9 +2,9 @@
 namespace App\Services;
 
 
+use App\Domain\MetaKeys;
 use App\Domain\ValueObjects\UserId;
-use App\Repositories\ActionLogRepository; // <<<--- IMPORT THE REPOSITORY
-use App\Repositories\UserRepository;
+use App\Models\ActionLog;
 
 /**
  * Context Builder Service
@@ -12,17 +12,11 @@ use App\Repositories\UserRepository;
 class ContextBuilderService {
 
     private RankService $rankService;
-    private ActionLogRepository $actionLogRepo; // <<<--- ADD THE REPOSITORY PROPERTY
-    private UserRepository $userRepository; // <<<--- ADD THE USER REPOSITORY PROPERTY
 
     public function __construct(
-        RankService $rankService,
-        ActionLogRepository $actionLogRepo, // <<<--- INJECT THE REPOSITORY
-        UserRepository $userRepository // <<<--- INJECT THE USER REPOSITORY
+        RankService $rankService
     ) {
         $this->rankService = $rankService;
-        $this->actionLogRepo = $actionLogRepo;
-        $this->userRepository = $userRepository;
     }
 
     /**
@@ -40,28 +34,35 @@ class ContextBuilderService {
      * Assembles the complete user_snapshot object according to the Data Taxonomy.
      */
     private function build_user_snapshot( \App\Domain\ValueObjects\UserId $user_id ): array {
-        $user = $this->userRepository->getUserCoreData($user_id);
+        $user = \App\Models\User::find($user_id->toInt());
         if ( ! $user ) {
             return [];
         }
 
         // --- THIS IS THE FIX ---
         // Instead of a direct DB query, we use the clean, abstracted repository method.
-        $total_scans = $this->actionLogRepo->countUserActions($user_id, 'scan');
+        $total_scans = ActionLog::where('user_id', $user_id->toInt())
+            ->where('action_type', 'scan')
+            ->count();
         // --- END FIX ---
         
         $rank_dto = $this->rankService->getUserRank($user_id);
+
+        // Get points from user model and meta
+        $user_meta = $user->meta ?: [];
+        $points_balance = (int) ($user_meta[MetaKeys::POINTS_BALANCE] ?? $user->points_balance ?? 0);
+        $lifetime_points = (int) ($user_meta[MetaKeys::LIFETIME_POINTS] ?? $user->lifetime_points ?? 0);
 
         return [
             'identity' => [
                 'user_id'    => $user_id->toInt(),
                 'email'      => $user->email,
-                'first_name' => $user->meta['first_name'] ?? '',
+                'first_name' => $user_meta['first_name'] ?? $user->first_name ?? '',
                 'created_at' => $user->created_at . 'Z',
             ],
             'economy'  => [
-                'points_balance' => $this->userRepository->getPointsBalance($user_id),
-                'lifetime_points' => $this->userRepository->getLifetimePoints($user_id),
+                'points_balance' => $points_balance,
+                'lifetime_points' => $lifetime_points,
             ],
             'status' => [
                 'rank_key' => (string) $rank_dto->key,

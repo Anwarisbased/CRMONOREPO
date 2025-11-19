@@ -3,19 +3,32 @@
 namespace App\Data;
 
 use Spatie\LaravelData\Data;
+use Spatie\LaravelData\Attributes\MapName;
+use Spatie\LaravelData\Attributes\Validation;
+use Spatie\LaravelData\Mappers\SnakeCaseMapper;
 
+#[MapName(SnakeCaseMapper::class)]
 class DashboardData extends Data
 {
     public function __construct(
-        public int $lifetime_points,
+        public array $user,
+        #[MapName('rank_progress')]
+        public array $rankProgress,
+        #[MapName('engagement_metrics')]
+        public array $engagementMetrics,
+        #[MapName('recent_activity')]
+        public array $recentActivity,
     ) {
     }
     
-    public static function fromServiceResponse(int $lifetime_points): self
+    public static function fromServiceResponse(array $dashboardData): self
     {
         try {
             return new self(
-                lifetime_points: $lifetime_points
+                $dashboardData['user'],
+                $dashboardData['rank_progress'],
+                $dashboardData['engagement_metrics'],
+                $dashboardData['recent_activity']
             );
         } catch (\Throwable $e) {
             throw new \App\Exceptions\DataTransformationException(
