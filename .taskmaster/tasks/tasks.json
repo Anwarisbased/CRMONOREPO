@@ -1,0 +1,134 @@
+{
+  "master": {
+    "tasks": [
+      {
+        "id": 1,
+        "title": "Implement Wishlist Feature (Backend)",
+        "description": "Create the backend infrastructure for the user wishlist feature, including the database table, model, service logic, API endpoints, and event tracking for Customer Data Platform (CDP) integration.",
+        "details": "This task involves a complete backend implementation for the wishlist functionality within the `apps/backend` Laravel application. It requires creating all necessary components from the database layer up to the API controller, following established project patterns.\n\n1.  **Database Migration**: Create a migration in `apps/backend/database/migrations/` to define the `wishlists` table. It must include `user_id`, `product_id`, and a nullable `product_variant_id` as foreign keys. A composite unique key on these three columns is required to prevent duplicate entries.\n\n2.  **Eloquent Model**: Create the `App\\Models\\Wishlist` model. Define the `fillable` array for mass assignment and set up the `BelongsTo` relationships for `user`, `product`, and `variant`.\n\n3.  **Service Class**: Implement `App\\Services\\WishlistService`. This class will contain the core business logic:\n    - `getUserWishlist(User $user)`: Fetches all wishlist items for a given user.\n    - `toggleItem(User $user, int $productId, ?int $variantId)`: Adds an item if it doesn't exist or removes it if it does. This method must fire a `WishlistUpdated` event.\n    - `checkStatus(User $user, int $productId, ?int $variantId)`: A quick check to see if an item is already in the user's wishlist.\n\n4.  **Data Transfer Object (DTO)**: Create `App\\Data\\Wishlist\\WishlistItemData` using `spatie/laravel-data`. This DTO will format wishlist items for the API response, transforming the model data into a client-friendly structure including fields like `productName`, `imageUrl`, `pointsCost`, and `isInStock`.\n\n5.  **Events & Listeners**: \n    - Create the `App\\Events\\WishlistUpdated` event to be dispatched when a wishlist is modified. It should carry the user, product, action ('added'/'removed'), and context.\n    - Create the `App\\Listeners\\TrackWishlistActivity` listener. This listener will handle the `WishlistUpdated` event and use the existing `CDPService` to send tracking data (e.g., to Customer.io).\n\n6.  **API Controller**: Create `App\\Http\\Controllers\\Api\\WishlistController` with three public methods:\n    - `index`: Returns the user's full wishlist, transformed by `WishlistItemData`.\n    - `toggle`: Accepts a `product_id` and optional `variant_id` to add/remove an item.\n    - `check`: A lightweight endpoint to check the wishlist status of a single product/variant.\n\n7.  **Configuration**: \n    - Register the `WishlistUpdated` event and its `TrackWishlistActivity` listener in `apps/backend/app/Providers/EventServiceProvider.php`.\n    - Define the API routes (`/wishlist`, `/wishlist/toggle`, `/wishlist/check/{product_id}`) under an auth middleware group in `apps/backend/routes/api.php`.",
+        "testStrategy": "Testing will be conducted at multiple levels to ensure correctness and robustness.\n\n1.  **Feature/Integration Tests (Pest/PHPUnit)**:\n    -   Create a test user and mock products/variants.\n    -   `POST /api/wishlist/toggle`: Send a request to add a product to the wishlist. Assert a `200 OK` response with `{ \"in_wishlist\": true }`. Verify the record exists in the `wishlists` database table.\n    -   `POST /api/wishlist/toggle` (again): Send the same request to remove the product. Assert a `200 OK` response with `{ \"in_wishlist\": false }`. Verify the record is deleted from the database.\n    -   `GET /api/wishlist`: After adding items, call this endpoint and assert that the JSON structure matches the `WishlistItemData` DTO and contains the correct items.\n    -   `GET /api/wishlist/check/{product_id}`: Test this endpoint for a product that is in the wishlist and one that is not, asserting the correct boolean in the response.\n    -   Test validation by sending a `toggle` request without a `product_id` and assert a `422` response.\n\n2.  **Event & Listener Testing**:\n    -   In the feature tests for the `toggle` endpoint, use `Event::fake()`.\n    -   Assert that `WishlistUpdated` is dispatched with the correct action ('added' or 'removed') and context data.\n    -   Write a separate unit test for the `TrackWishlistActivity` listener. Mock the `CDPService` and trigger the listener with a sample event to assert that `cdpService->track()` is called with the expected parameters.\n\n3.  **Manual API Testing (Postman/Insomnia)**:\n    -   Authenticate as a test user.\n    -   Perform a sequence of calls: CHECK (false) -> ADD -> CHECK (true) -> GET LIST -> REMOVE -> CHECK (false) -> GET LIST (empty).\n    -   Verify responses and database state at each step.",
+        "status": "review",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": []
+      },
+      {
+        "id": 2,
+        "title": "Advanced Code Review: Wishlist Backend Enhancements & Caching Strategy",
+        "description": "Conduct an in-depth code review of the wishlist backend feature, expanding beyond the initial implementation. This review will assess new functionality, including a paginated retrieval endpoint and a robust caching layer, while enforcing stricter security and performance standards. The goal is to ensure the feature is highly performant, scalable, and secure.",
+        "details": "Review the pull request for Task #1, focusing on the `apps/backend` directory. The analysis must be comprehensive, covering the original requirements and the following advanced considerations:\n\n1.  **Architectural & Best Practices:**\n    *   `app/Http/Controllers/Api/WishlistController.php`: Verify both `toggle` and a new `index` (GET) method are lean. The `index` method should support pagination.\n    *   `app/Http/Resources/WishlistResource.php`: A dedicated API Resource should be used to format the output of the `index` endpoint, ensuring consistent data shaping.\n    *   `app/Services/WishlistService.php`: Scrutinize the `toggle` logic for race conditions. The service should wrap database modifications in a `DB::transaction` to ensure atomicity. The `getWishlist` method should efficiently query and return paginated results.\n    *   `app/Policies/WishlistPolicy.php`: Confirm a dedicated Policy is implemented and correctly registered to handle all authorization logic (`viewAny`, `create`, `delete`). Simple `auth()->id()` checks in the service/controller are insufficient.\n\n2.  **Database & Data Integrity:**\n    *   In the migration, verify not only the composite unique constraint `(user_id, product_id, product_variant_id)` but also that appropriate database indexes are created for all foreign keys to optimize query performance.\n    *   Confirm `onDelete('cascade')` is correctly applied to foreign key constraints, ensuring that deleting a user or product cleans up their associated wishlist entries.\n\n3.  **Security & Authorization:**\n    *   All wishlist-related actions must be protected by the `WishlistPolicy`. The review must confirm that a user cannot, under any circumstance, view or modify another user's wishlist.\n    *   Re-evaluate validation in `ToggleWishlistRequest.php`. It should now include a custom rule to ensure that if a `product_variant_id` is provided, it actually belongs to the given `product_id`.\n\n4.  **Performance & Caching:**\n    *   The `index` endpoint must use eager loading (e.g., `with(['product', 'productVariant'])`) to prevent N+1 query problems, especially with pagination.\n    *   Analyze the implementation of a caching strategy (e.g., Redis) for the user's wishlist. The `index` endpoint should be served from the cache on subsequent requests.\n    *   Critically, verify that the cache for a specific user is correctly and immediately invalidated (e.g., using tagged caching) whenever the `toggle` method is successfully executed.\n\n5.  **Error Handling & Advanced Edge Cases:**\n    *   Verify the system gracefully handles attempts to wishlist a disabled or inactive product, returning an appropriate `422` error.\n    *   Check how the system behaves if a user sends two `toggle` requests for the same item in rapid succession. The transactional logic should prevent data corruption.\n\n6.  **CDP Integration:**\n    *   Confirm the `CdpEvent::dispatch` call is placed *inside* the `DB::transaction` block to guarantee the event only fires if the database write is successfully committed.",
+        "testStrategy": "1.  Checkout the feature branch for Task #1.\n2.  Run the full test suite (`php artisan test`) and ensure 100% pass rate.\n3.  Manually inspect `apps/backend/tests/Feature/WishlistTest.php` for comprehensive coverage.\n4.  Verify that all authorization logic is tested via the `WishlistPolicy`, including negative test cases where a user attempts to access another's data.\n5.  Confirm the existence of tests for the caching mechanism: one test to assert the cache is populated on first load, a second to assert the cache is hit on a subsequent request, and a third to assert the cache is cleared after a successful `toggle` action.\n6.  Ensure a dedicated test case validates the `onDelete('cascade')` behavior by creating a user, adding a wishlist item, deleting the user, and then asserting the wishlist item is also gone.\n7.  Validate test coverage for advanced edge cases, such as providing a variant ID that doesn't belong to the product ID, or attempting to wishlist a disabled product.\n8.  Add detailed comments to the pull request for all findings and approve only after all critical and major issues are resolved.",
+        "status": "pending",
+        "dependencies": [
+          1
+        ],
+        "priority": "high",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Granular Authorization Review and WishlistPolicy Enhancement",
+            "description": "Conduct an exhaustive review of the WishlistPolicy to ensure it handles all authorization scenarios (`viewAny`, `create`, `delete`) with precision. This includes verifying that policy methods are the exclusive source of authorization logic and that they are correctly applied to all relevant API routes, preventing any unauthorized access or modification of user data.",
+            "dependencies": [],
+            "details": "In `WishlistPolicy.php`, meticulously review the logic for each method. The `viewAny` method should only return true for users with an 'admin' role, while `create` and `delete` must strictly compare the authenticated user's ID with the user ID on the wishlist item. Confirm all `api.php` routes for the wishlist feature are protected by the `can` middleware with the correct policy method.",
+            "status": "pending",
+            "testStrategy": "In `WishlistTest.php`, create dedicated tests for each policy method. Simulate a malicious user attempting to view or modify another user's wishlist and assert a 403 Forbidden response. Use Laravel's `actingAs()` helper to switch between different user contexts (e.g., user A, user B, admin) and verify correct behavior for each."
+          },
+          {
+            "id": 2,
+            "title": "Implement and Verify Transactional Atomicity & Race Condition Mitigation",
+            "description": "Strengthen the `toggle` method in `WishlistService.php` against race conditions. This involves wrapping the database modifications in a `DB::transaction` and employing pessimistic locking to guarantee that concurrent requests for the same item do not lead to a corrupted or inconsistent wishlist state.",
+            "dependencies": [],
+            "details": "Wrap the core logic of adding or removing a wishlist item within a `DB::transaction` block. Inside the transaction, use `lockForUpdate()` on the relevant `User` or `Product` model to serialize access and prevent race conditions. The `CdpEvent::dispatch` call must be located inside this transaction to ensure it only fires if the database commit is successful.",
+            "status": "pending",
+            "testStrategy": "Create a test that simulates concurrency by dispatching two jobs back-to-back that attempt to toggle the same item. Before the jobs, seed the item's state (e.g., not in wishlist). After the jobs run, assert that the final state is correct (e.g., is in wishlist). The database transaction and lock should ensure the two 'add' operations don't cancel each other out."
+          },
+          {
+            "id": 3,
+            "title": "Implement and Test Tag-Based Cache Invalidation Strategy",
+            "description": "Design and implement a robust, tag-based caching strategy for the paginated `index` endpoint to optimize performance. The key requirement is to ensure that cache invalidation is precise, flushing only the relevant user's cache upon a `toggle` action, thereby avoiding unnecessary cache misses for other users.",
+            "dependencies": [],
+            "details": "Utilize a cache driver that supports tagging, like Redis. When caching the paginated wishlist results, apply a user-specific tag (e.g., `wishlist:user:{$userId}`). In the `WishlistService@toggle` method, upon successful completion of the database transaction, use `Cache::tags('wishlist:user:{$userId}')->flush()` to bust the cache for that specific user only.",
+            "status": "pending",
+            "testStrategy": "Write a test suite for caching behavior: 1. Assert that the first request to the `index` endpoint results in a cache miss. 2. Assert that a subsequent request hits the cache. 3. Perform a `toggle` action. 4. Assert that the next `index` request is a cache miss again. 5. Assert a final request is a cache hit. Use `Cache::spy()` or `Cache::shouldReceive()` to verify interactions."
+          },
+          {
+            "id": 4,
+            "title": "Create and Apply Custom Validation for Product Variant Integrity",
+            "description": "Enhance security and data integrity by creating a custom validation rule. This rule will be applied in `ToggleWishlistRequest.php` to strictly verify that if a `product_variant_id` is supplied, it is a legitimate variant that belongs to the specified `product_id`.",
+            "dependencies": [],
+            "details": "Generate a new custom rule using `php artisan make:rule ProductVariantBelongsToProduct`. Within this rule's `passes()` method, perform a database query to check that the `product_variants` table record for the given `product_variant_id` has a `product_id` that matches the `product_id` from the request. Apply this new rule to the `product_variant_id` field.",
+            "status": "pending",
+            "testStrategy": "Add feature tests that attempt to toggle a wishlist item with invalid variant data. One test should use a `product_variant_id` that does not exist. Another should use a valid `product_variant_id` that belongs to a different product. Assert that both scenarios return a `422 Unprocessable Entity` status and a specific validation error message."
+          },
+          {
+            "id": 5,
+            "title": "Optimize Wishlist Retrieval and Verify Database Indexing Strategy",
+            "description": "Eradicate potential N+1 query problems on the `index` endpoint by implementing eager loading. Concurrently, review the database migration to confirm that efficient indexes are explicitly created for all foreign keys, ensuring high performance for wishlist queries as the dataset grows.",
+            "dependencies": [],
+            "details": "In the `WishlistService` logic that fetches the wishlist, chain the `->with(['product', 'productVariant'])` method to the Eloquent query before pagination is applied. In the wishlist migration file, ensure that for every `$table->foreign(...)`, there is a corresponding `$table->index('column_name');` to optimize join performance.",
+            "status": "pending",
+            "testStrategy": "Enable a query logger (like Laravel Telescope or a testing-specific SQL listener). Seed the database with 20 wishlist items for a user. Make a paginated request for 10 items to the `index` endpoint. Assert that the total number of executed database queries is low and constant (e.g., 3-4), not proportional to the number of items (e.g., 10+)."
+          },
+          {
+            "id": 6,
+            "title": "Implement Graceful Error Handling for Non-Wishlistable Products",
+            "description": "The system must gracefully prevent users from adding invalid products (e.g., disabled, out of stock) to their wishlist. This involves adding a status check within the `ToggleWishlistRequest` or `WishlistService` that validates the product's active status before proceeding with the wishlist action.",
+            "dependencies": [],
+            "details": "In the `ToggleWishlistRequest` authorization or rules, or early in the `WishlistService@toggle` method, retrieve the `Product` model. Check a boolean field like `is_active` or `is_wishlistable`. If the product is not available, throw a `ValidationException` with a user-friendly error message, which will result in a `422 Unprocessable Entity` response.",
+            "status": "pending",
+            "testStrategy": "Create a feature test where a product is explicitly marked as inactive in the database. Attempt to add this product to a user's wishlist via the `toggle` endpoint. Assert that the response is a `422` status code and that the response body contains the expected error message. Verify no wishlist item was created."
+          },
+          {
+            "id": 7,
+            "title": "Ensure Transactional Consistency for CDP Event Dispatching",
+            "description": "Confirm that the `CdpEvent::dispatch` call is correctly positioned within the `DB::transaction` block. This is critical for system-wide data integrity, guaranteeing that the customer data platform event only fires if the database write is successfully committed.",
+            "dependencies": [
+              "2"
+            ],
+            "details": "Review `WishlistService.php` to ensure the `CdpEvent` is dispatched as the final step inside the `DB::transaction` closure. This ensures that if any part of the database operation fails and the transaction is rolled back, the external event is never sent.",
+            "status": "pending",
+            "testStrategy": "Using `Event::fake()`, write a test where the transaction is deliberately failed by throwing an exception after the dispatch call. Use `Event::assertNotDispatched(CdpEvent::class)`. Then, write a corresponding success-case test and use `Event::assertDispatched(CdpEvent::class)` to confirm it fires correctly."
+          },
+          {
+            "id": 8,
+            "title": "Write and Verify Tests for Cascade Deletion Integrity",
+            "description": "Create dedicated feature tests to prove that the `onDelete('cascade')` database constraint is functioning correctly. These tests will ensure that deleting a parent record (like a User or Product) results in the automatic and clean removal of all their associated wishlist items, preventing orphaned data.",
+            "dependencies": [],
+            "details": "This task is focused on testing. Add a new test method to `WishlistTest.php` that creates a user, adds several items to their wishlist, then deletes the user. Immediately after, assert that the wishlist items associated with that user are no longer present in the database. Repeat this entire process for product deletion.",
+            "status": "pending",
+            "testStrategy": "In a new test method, create a user and add an item to their wishlist. Call `$user->delete()`. Finally, use `assertDatabaseMissing('wishlists', ['user_id' => $user->id])` to confirm the cascade worked. Create a separate test to do the same for a `Product` and its associated wishlist entries."
+          },
+          {
+            "id": 9,
+            "title": "Implement and Test WishlistResource for Consistent API Output",
+            "description": "Use a dedicated `WishlistResource` to shape the data returned by the `index` endpoint. This ensures a consistent, well-defined API contract for the paginated wishlist data, including information from eager-loaded relationships, and properly separates presentation logic from the service layer.",
+            "dependencies": [
+              "5"
+            ],
+            "details": "Generate a `WishlistResource` using `php artisan make:resource`. In its `toArray` method, define the precise structure of a wishlist item, pulling data from the loaded relationships (e.g., `'product_name' => $this->product->name`). Update `WishlistController@index` to return `WishlistResource::collection($paginatedResults)`.",
+            "status": "pending",
+            "testStrategy": "Write a feature test for the `index` endpoint. Use Laravel's `assertJsonStructure` method to validate the entire paginated response structure, including the `data`, `links`, and `meta` keys. For the `data` array, assert the structure of an individual item to ensure it matches the `WishlistResource` definition."
+          }
+        ]
+      },
+      {
+        "id": 3,
+        "title": "Refactor Wishlist Backend to Address Code Review Findings",
+        "description": "Implement fixes for security, performance, and validation issues identified during the code review of the wishlist feature. Refactor the implementation to align with Laravel best practices and improve robustness.",
+        "details": "This task involves addressing several issues found in the initial implementation of the wishlist feature (Task #1). The changes should be applied to the `apps/backend` Laravel application.\n\n1.  **Create Form Request & Improve Validation:** Create a new Form Request class at `app/Http/Requests/ToggleWishlistRequest.php`. Move the validation logic from `WishlistController` into this class. Update the validation to use the `exists` rule for `product_id` to efficiently check for product existence before the service is called (e.g., `'product_id' => ['required', 'integer', 'exists:products,id']`).\n\n2.  **Address Security Vulnerability:** The prompt noted a potential authorization issue. While any authenticated user can manage their *own* wishlist, we must ensure actions are scoped correctly. In the `WishlistService::toggle()` method, the logic should be based on `auth()->id()` rather than any user ID passed in the request. The Form Request's `authorize()` method can simply return `true` as any authenticated user is authorized to attempt the action on their own behalf.\n\n3.  **Optimize Performance:** In the `WishlistService::toggle()` method, modify the check for an existing wishlist item. Replace the current implementation, which likely uses `...->first()`, with `...->exists()`. This avoids hydrating a full Eloquent model when only an existence check is required.\n\n4.  **Verify N+1 Prevention:** Using Laravel Telescope or Debugbar, inspect the `getUserWishlist` endpoint. Execute a request for a user with multiple items in their wishlist and confirm that the `with(['product', 'variant'])` eager loading is preventing N+1 query problems. If any are found, adjust the eager loading path accordingly.\n\n5.  **Implement Robust Error Handling:** In `WishlistService`, wrap the `event()` dispatch call for CDP integration within a `try...catch` block. If an exception occurs during event dispatch, log the error using `Log::error()` but do not let it interrupt the main flow of the request. The user should still receive a successful response for the wishlist action itself.\n\n6.  **Input Sanitization:** Confirm that all inputs (`product_id`, `variant_id`) are validated as integers in the `ToggleWishlistRequest`. Relying on Laravel's validation and Eloquent's parameter binding is the correct approach for sanitization against SQL injection.\n\n7.  **Data Consistency on Deletion:** Review the migration for the `wishlists` table. Ensure the foreign key constraints for `product_id` and `product_variant_id` have `cascadeOnDelete()`. Write a feature test that deletes a Product and asserts that the corresponding Wishlist entries are also deleted.",
+        "testStrategy": "1.  **Form Request Validation Tests:** Create new unit or feature tests for `ToggleWishlistRequest`. Send requests with invalid data (non-existent product ID, non-integer ID) and assert that `422 Unprocessable Entity` responses are returned with the correct validation error messages.\n\n2.  **Performance Check:** Manually review the code in `WishlistService` to confirm `exists()` is used. Run the N+1 verification steps outlined in the details section.\n\n3.  **Error Handling Test:** Create a feature test where the `Event` facade is mocked to throw an exception on the `dispatch` call. Call the `POST /api/wishlist/toggle` endpoint and assert that the response is still `200 OK` and that an error message was written to the log.\n\n4.  **Data Consistency Test:** Write a new feature test. Create a user, a product, and add the product to the user's wishlist. Then, delete the product and assert that a subsequent query for the wishlist item returns nothing.\n\n5.  **Regression Testing:** Run the entire existing Pest/PHPUnit test suite for the wishlist feature (`php artisan test --filter WishlistTest`) to ensure that all original functionality remains intact after the refactoring.",
+        "status": "pending",
+        "dependencies": [
+          2
+        ],
+        "priority": "high",
+        "subtasks": []
+      }
+    ],
+    "metadata": {
+      "created": "2025-11-19T04:57:32.169Z",
+      "updated": "2025-11-19T05:11:29.804Z",
+      "description": "Tasks for master context"
+    }
+  }
+}
