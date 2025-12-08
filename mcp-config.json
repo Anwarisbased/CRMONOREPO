@@ -1,0 +1,10 @@
+{
+  "mcpServers": [
+    {
+      "name": "laravel-boost",
+      "scope": "project",
+      "transport": "stdio",
+      "command": "php artisan boost:mcp"
+    }
+  ]
+}
