@@ -8,7 +8,9 @@ use Illuminate\Support\Facades\Cache;
 class DashboardService
 {
     private HistoryService $historyService;
+
     private AnalyticsService $analyticsService;
+
     private RankService $rankService;
 
     public function __construct(
@@ -27,14 +29,14 @@ class DashboardService
     public function getDashboardData(User $user): array
     {
         $cacheKey = "dashboard:user:{$user->id}";
-        
+
         return Cache::remember($cacheKey, now()->addMinutes(10), function () use ($user) {
             $user->loadMissing(['rank']); // Ensure user has rank loaded
-            
+
             $rankProgress = $this->rankService->getRankProgressData($user);
             $engagement = $this->analyticsService->getEngagementMetrics($user);
             $recentActivity = $this->historyService->getRecentActivity($user)->toArray();
-            
+
             // Assemble all data into a single array
             return [
                 'user' => [

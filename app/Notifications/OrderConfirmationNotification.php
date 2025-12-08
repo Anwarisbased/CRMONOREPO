@@ -42,14 +42,15 @@ class OrderConfirmationNotification extends Notification implements ShouldQueue
 
     public function toMail($notifiable): MailMessage
     {
+        $frontendUrl = config('app.frontend_url');
         return (new MailMessage)
                     ->subject('Order Confirmation - ' . $this->order->order_number)
                     ->line('Your redemption order has been successfully processed!')
                     ->line('Order Number: ' . $this->order->order_number)
                     ->line('Points Deducted: ' . $this->order->points_cost)
-                    ->line('Status: ' . $this->order->status)
+                    ->line('Status: ' . $this->order->status->value)
                     ->line('Thank you for using CannaRewards!')
-                    ->action('View Order', url('/orders/' . $this->order->id));
+                    ->action('View Order', $frontendUrl . '/orders/' . $this->order->id);
     }
 
     public function toDatabase($notifiable): array

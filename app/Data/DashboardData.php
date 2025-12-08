@@ -2,9 +2,8 @@
 
 namespace App\Data;
 
-use Spatie\LaravelData\Data;
 use Spatie\LaravelData\Attributes\MapName;
-use Spatie\LaravelData\Attributes\Validation;
+use Spatie\LaravelData\Data;
 use Spatie\LaravelData\Mappers\SnakeCaseMapper;
 
 #[MapName(SnakeCaseMapper::class)]
@@ -18,10 +17,9 @@ class DashboardData extends Data
         public array $engagementMetrics,
         #[MapName('recent_activity')]
         public array $recentActivity,
-    ) {
-    }
-    
-    public static function fromServiceResponse(array $dashboardData): self
+    ) {}
+
+    public static function fromArray(array $dashboardData): self
     {
         try {
             return new self(
@@ -32,7 +30,7 @@ class DashboardData extends Data
             );
         } catch (\Throwable $e) {
             throw new \App\Exceptions\DataTransformationException(
-                'Service Response',
+                'Array',
                 self::class,
                 $e->getMessage()
             );

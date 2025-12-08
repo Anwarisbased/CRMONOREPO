@@ -10,6 +10,23 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * User Address Model
  * Represents a shipping/billing address associated with a user
  */
+/**
+ * @property int $id
+ * @property int $user_id
+ * @property string $first_name
+ * @property string $last_name
+ * @property string $address_1
+ * @property string|null $address_2
+ * @property string $city
+ * @property string $state
+ * @property string $postal_code
+ * @property string $country
+ * @property string|null $phone
+ * @property bool $is_default
+ * @property \Carbon\Carbon $created_at
+ * @property \Carbon\Carbon $updated_at
+ * @property-read \App\Models\User $user
+ */
 class UserAddress extends Model
 {
     use HasFactory;
@@ -17,7 +34,7 @@ class UserAddress extends Model
     /**
      * The attributes that are mass assignable.
      *
-     * @var array<int, string>
+     * @var list<string>
      */
     protected $fillable = [
         'user_id',

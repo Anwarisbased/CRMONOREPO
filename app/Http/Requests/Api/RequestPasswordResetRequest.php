@@ -3,13 +3,12 @@
 namespace App\Http\Requests\Api;
 
 use Illuminate\Foundation\Http\FormRequest;
-use App\Domain\ValueObjects\EmailAddress;
 
 class RequestPasswordResetRequest extends FormRequest
 {
-    public function authorize(): bool 
-    { 
-        return true; 
+    public function authorize(): bool
+    {
+        return true;
     }
 
     public function rules(): array
@@ -18,9 +17,10 @@ class RequestPasswordResetRequest extends FormRequest
             'email' => ['required', 'email'],
         ];
     }
-    
-    public function getEmail(): EmailAddress
+
+    // Primitive Getter
+    public function getEmail(): string
     {
-        return EmailAddress::fromString($this->validated()['email']);
+        return $this->validated()['email'];
     }
 }

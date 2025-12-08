@@ -3,7 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Auth\LoginController;
 use App\Models\RewardCode;
-use App\Models\Product;
+use App\Models\RewardItem;
 
 // Remove the circular redirects that cause the redirect loop
 // Filament will handle its own authentication routes automatically
@@ -16,58 +16,71 @@ Route::get('/', function () {
 // the login route exists for proper redirects
 // The login route will be handled by Filament's authentication system
 
-// Route for downloading all QR codes for a product (for reference)
-Route::get('/admin/download-qr-codes/{productId}', function ($productId) {
-    // Get the QR codes for the specific product
-    $qrCodes = RewardCode::where('product_id', $productId)
-        ->select('code', 'sku')
-        ->get();
-    
-    // Get product name for the filename
-    $product = Product::find($productId);
-    
-    if (!$product) {
-        abort(404, 'Product not found');
-    }
-    
-    // Prepare CSV content (even if no codes exist, we'll return a file with just headers)
-    $csvContent = "QR Code,SKU,Product Name\n";
-    foreach ($qrCodes as $qrCode) {
-        $csvContent .= "\"{$qrCode->code}\",\"{$qrCode->sku}\",\"{$product->name}\"\n";
-    }
-    
-    // Create a temporary file
-    $filename = 'qr_codes_' . $productId . '_' . now()->format('Y-m-d_H-i-s') . '.csv';
-    
-    // Return the CSV response
-    return response($csvContent)
-        ->header('Content-Type', 'text/csv')
-        ->header('Content-Disposition', 'attachment; filename="' . $filename . '"');
-})->whereNumber('productId')->name('admin.download.qr-codes');
+// PROTECTED ADMIN ROUTES - Require authentication
+Route::middleware(['auth'])->prefix('admin')->group(function () {
+    // Route for downloading all QR codes for a product
+    Route::get('/download-qr-codes/{productId}', function ($productId) {
+        // Additional authorization check - only admins can download QR codes
+        if (!auth()->user()->is_admin) {
+            abort(403, 'Unauthorized access');
+        }
+        
+        // Get the QR codes for the specific product
+        $qrCodes = RewardCode::where('product_id', $productId)
+            ->select('code', 'sku')
+            ->get();
+        
+        // Get product name for the filename
+        $product = RewardItem::find($productId);
 
-// Route for downloading QR codes from a specific session
-Route::get('/admin/download-qr-session/{sessionId}', function ($sessionId) {
-    // Get the QR code generation session
-    $session = \App\Models\QrCodeGenerationSession::with('product')->find($sessionId);
-    
-    if (!$session) {
-        abort(404, 'QR code generation session not found.');
-    }
-    
-    // Prepare CSV content from the session codes
-    $csvContent = "QR Code,SKU,Product Name\n";
-    foreach ($session->qr_codes as $codeData) {
-        $csvContent .= "\"{$codeData['code']}\",\"{$codeData['sku']}\",\"{$session->product->name}\"\n";
-    }
-    
-    // Create a filename that includes session info
-    $filename = 'qr_codes_session_' . $session->session_identifier . '.csv';
-    
-    // Return the CSV response
-    return response($csvContent)
-        ->header('Content-Type', 'text/csv')
-        ->header('Content-Disposition', 'attachment; filename="' . $filename . '"');
-})->whereNumber('sessionId')->name('admin.download.qr-session');
+        if (!$product) {
+            abort(404, 'Product not found');
+        }
+        
+        // Prepare CSV content (even if no codes exist, we'll return a file with just headers)
+        $csvContent = "QR Code,SKU,Product Name\n";
+        foreach ($qrCodes as $qrCode) {
+            $csvContent .= "\"{$qrCode->code}\",\"{$qrCode->sku}\",\"{$product->name}\"\n";
+        }
+        
+        // Create a temporary file
+        $filename = 'qr_codes_' . $productId . '_' . now()->format('Y-m-d_H-i-s') . '.csv';
+        
+        // Return the CSV response
+        return response($csvContent)
+            ->header('Content-Type', 'text/csv')
+            ->header('Content-Disposition', 'attachment; filename="' . $filename . '"');
+    })->whereNumber('productId')->name('admin.download.qr-codes');
+
+    // Route for downloading QR codes from a specific session
+    Route::get('/download-qr-session/{sessionId}', function ($sessionId) {
+        // Additional authorization check - only admins can download QR codes
+        if (!auth()->user()->is_admin) {
+            abort(403, 'Unauthorized access');
+        }
+        
+        // Get the QR code generation session
+        $session = \App\Models\QrCodeGenerationSession::with('product')->find($sessionId);
+        
+        if (!$session) {
+            abort(404, 'QR code generation session not found.');
+        }
+        
+        // Prepare CSV content from the session codes
+        $csvContent = "QR Code,SKU,Product Name\n";
+        foreach ($session->qr_codes as $codeData) {
+            $csvContent .= "\"{$codeData['code']}\",\"{$codeData['sku']}\",\"{$session->product->name}\"\n";
+        }
+        
+        // Create a filename that includes session info
+        $filename = 'qr_codes_session_' . $session->session_identifier . '.csv';
+        
+        // Return the CSV response
+        return response($csvContent)
+            ->header('Content-Type', 'text/csv')
+            ->header('Content-Disposition', 'attachment; filename="' . $filename . '"');
+    })->whereNumber('sessionId')->name('admin.download.qr-session');
+});
 
 // Password reset route
 Route::get('/reset-password/{token}', function ($token) {

@@ -6,6 +6,8 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Laravel\Horizon\HorizonServiceProvider;
 use App\Providers\ConsoleServiceProvider;
 
+use Illuminate\Support\Facades\Route;
+
 return Application::configure(basePath: dirname(__DIR__))
     ->withProviders([
         // Include HorizonServiceProvider if Horizon is installed
@@ -20,6 +22,11 @@ return Application::configure(basePath: dirname(__DIR__))
         api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        then: function () {
+            Route::middleware('api')
+                ->prefix('api')
+                ->group(base_path('routes/tenant.php'));
+        },
     )
     ->withMiddleware(function (Middleware $middleware): void {
         //

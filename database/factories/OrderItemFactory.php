@@ -18,7 +18,7 @@ class OrderItemFactory extends Factory
     {
         return [
             'order_id' => \App\Models\Order::factory(),
-            'product_id' => \App\Models\Product::factory(),
+            'product_id' => \App\Models\RewardItem::factory(),
             'product_name' => fake()->word,
             'product_sku' => fake()->bothify('SKU-?????-#####'),
             'quantity' => fake()->numberBetween(1, 5),

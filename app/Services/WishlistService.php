@@ -2,11 +2,11 @@
 
 namespace App\Services;
 
+use App\Events\WishlistUpdated;
+use App\Models\ProductVariant;
+use App\Models\RewardItem;
 use App\Models\User;
 use App\Models\Wishlist;
-use App\Models\Product;
-use App\Models\ProductVariant;
-use App\Events\WishlistUpdated;
 use Illuminate\Support\Collection;
 
 class WishlistService
@@ -31,34 +31,41 @@ class WishlistService
             ->where('product_variant_id', $variantId)
             ->first();
 
-        $product = Product::findOrFail($productId);
+        $product = RewardItem::findOrFail($productId);
         $variant = $variantId ? ProductVariant::find($variantId) : null;
-        
+
+        // FIX: Ensure variant belongs to product
+        if ($variantId && (! $variant || $variant->product_id !== $productId)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'variant_id' => 'The selected variant does not belong to this product.',
+            ]);
+        }
+
         // Build context for the Event (Snapshot of data at time of action)
         $context = [
             'product_name' => $product->name,
-            'category' => $product->category?->name ?? 'Uncategorized',
-            'points_cost' => $variant?->effective_points_cost ?? $product->points_cost,
-            'variant_name' => $variant?->display_name
+            'category' => $product->category->name ?? 'Uncategorized',
+            'points_cost' => $variant ? $variant->effective_points_cost : $product->points_cost,
+            'variant_name' => $variant ? $variant->display_name : null,
         ];
 
         if ($existing) {
             // REMOVE
             $existing->delete();
-            
+
             event(new WishlistUpdated($user, $product, $variant, 'removed', $context));
-            
+
             return false; // Removed
         } else {
             // ADD
             Wishlist::create([
                 'user_id' => $user->id,
                 'product_id' => $productId,
-                'product_variant_id' => $variantId
+                'product_variant_id' => $variantId,
             ]);
 
             event(new WishlistUpdated($user, $product, $variant, 'added', $context));
-            
+
             return true; // Added
         }
     }

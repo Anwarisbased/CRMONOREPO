@@ -14,6 +14,31 @@ use Filament\Panel;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
+/**
+ * @property int $id
+ * @property string $name
+ * @property string $first_name
+ * @property string $last_name
+ * @property string $email
+ * @property \Carbon\Carbon|null $email_verified_at
+ * @property string $password
+ * @property string|null $phone_number
+ * @property \Carbon\Carbon|null $date_of_birth
+ * @property int $points_balance
+ * @property int $lifetime_points
+ * @property string $current_rank_key
+ * @property string $referral_code
+ * @property int|null $referred_by_user_id
+ * @property bool $is_admin
+ * @property string|null $remember_token
+ * @property array|null $meta
+ * @property \Carbon\Carbon|null $deleted_at
+ * @property \Carbon\Carbon $created_at
+ * @property \Carbon\Carbon $updated_at
+ * @property-read Rank|null $rank
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, Achievement> $unlockedAchievements
+ * @property-read \App\Models\UserAddress|null $defaultAddress
+ */
 class User extends Authenticatable implements FilamentUser
 {
     public function canAccessPanel(Panel $panel): bool
@@ -22,7 +47,7 @@ class User extends Authenticatable implements FilamentUser
     }
     
     /** @use HasFactory<\Database\Factories\UserFactory> */
-    use HasApiTokens, HasFactory, Notifiable, SoftDeletes; // <--- ADD HasApiTokens HERE
+    use HasApiTokens, HasFactory, Notifiable, SoftDeletes;
 
     /**
      * The attributes that are mass assignable.
@@ -100,9 +125,11 @@ class User extends Authenticatable implements FilamentUser
         parent::boot();
         
         // Dispatch UserCreated event when user is created
+        /*
         static::created(function ($user) {
             event(new \App\Events\UserCreated($user, null));
         });
+        */
     }
     
     /**
@@ -137,13 +164,6 @@ class User extends Authenticatable implements FilamentUser
         return $this->hasMany(Order::class);
     }
     
-    /**
-     * Get the user's points balance
-     */
-    public function getPointsBalanceAttribute(): int
-    {
-        return $this->points_balance ?? 0;
-    }
     
     /**
      * User's claimed reward codes relationship
@@ -200,8 +220,13 @@ class User extends Authenticatable implements FilamentUser
      */
     public function prefersNotification(string $type, string $channel): bool
     {
+        // Force disable if global marketing consent is revoked AND it's a marketing notification
+        if ($type === 'referrals' && !($this->meta['marketing_consent'] ?? false)) {
+            return false;
+        }
+
         $preference = $this->notificationPreferences->firstWhere('type', $type);
-        // Default to true if no specific preference is set by the user
+        // Default to true if no specific preference is set by the user (safe for transactional)
         if (!$preference) {
             return true;
         }

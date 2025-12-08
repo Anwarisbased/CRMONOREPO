@@ -6,4 +6,6 @@ return [
     App\Providers\EventServiceProvider::class,
     App\Providers\Filament\AdminPanelProvider::class,
     // App\Providers\TelescopeServiceProvider::class, // Temporarily disabled due to build issues
+    Stancl\Tenancy\TenancyServiceProvider::class,
+    App\Providers\TenancyServiceProvider::class,
 ];

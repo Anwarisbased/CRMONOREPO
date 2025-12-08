@@ -20,51 +20,27 @@ class AchievementController extends Controller
 
     public function index(Request $request)
     {
-        $achievementModels = Achievement::active()->orderBy('sort_order')->get();
-        
-        $achievementsData = $achievementModels->map(function ($achievementModel) {
-            return AchievementData::fromModel($achievementModel);
-        });
-        
-        return response()->json([
-            'achievements' => $achievementsData
-        ]);
+        $achievements = Achievement::active()->orderBy('sort_order')->get();
+        return AchievementData::collect($achievements);
     }
 
     public function userAchievements(Request $request)
     {
         $user = $request->user();
-        $userAchievementModels = $user->unlockedAchievements;
-        
-        $userAchievementsData = $userAchievementModels->map(function ($achievementModel) {
-            return AchievementData::fromModel($achievementModel);
-        });
-        
-        return response()->json([
-            'achievements' => $userAchievementsData
-        ]);
+        return AchievementData::collect($user->unlockedAchievements);
     }
 
     public function userLockedAchievements(Request $request)
     {
         $user = $request->user();
+        $unlockedKeys = $user->unlockedAchievements()->pluck('achievements.achievement_key');
         
-        // Get unlocked achievement keys
-        $unlockedAchievementIds = $user->unlockedAchievements()->pluck('achievements.achievement_key')->toArray();
-        
-        // Get all active achievements that are not unlocked
-        $lockedAchievementModels = Achievement::active()
-            ->whereNotIn('achievement_key', $unlockedAchievementIds)
+        $locked = Achievement::active()
+            ->whereNotIn('achievement_key', $unlockedKeys)
             ->orderBy('sort_order')
             ->get();
             
-        $lockedAchievementsData = $lockedAchievementModels->map(function ($achievementModel) {
-            return AchievementData::fromModel($achievementModel);
-        });
-        
-        return response()->json([
-            'achievements' => $lockedAchievementsData
-        ]);
+        return AchievementData::collect($locked);
     }
 
     public function userProgress(Request $request)

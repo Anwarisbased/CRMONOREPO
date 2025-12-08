@@ -2,25 +2,23 @@
 
 namespace App\Services;
 
-use App\Models\User;
 use App\Models\Cart;
-use App\Models\CartItem;
-use App\Models\Product;
 use App\Models\ProductVariant;
-use Illuminate\Support\Facades\DB;
+use App\Models\User;
 use Exception;
-use App\Exceptions\InsufficientStockException;
+use Illuminate\Support\Facades\DB;
 
 class CartService
 {
     /**
      * Get or create the active cart for a user
-     *
-     * @param User $user
-     * @return Cart
      */
     public function getActiveCart(User $user): Cart
     {
+        // FIX: Delete any expired carts for this user first
+        Cart::where('user_id', $user->id)->where('expires_at', '<', now())->delete();
+
+        // Now get or create a valid one
         $cart = Cart::firstOrCreate(
             ['user_id' => $user->id],
             ['expires_at' => now()->addDays(30)]
@@ -34,18 +32,13 @@ class CartService
     /**
      * Add an item to the user's cart
      *
-     * @param User $user
-     * @param int $productId
-     * @param int|null $variantId
-     * @param int $quantity
-     * @return Cart
      * @throws Exception
      */
     public function addItem(User $user, int $productId, ?int $variantId = null, int $quantity = 1): Cart
     {
         return DB::transaction(function () use ($user, $productId, $variantId, $quantity) {
             $cart = $this->getActiveCart($user);
-            $product = Product::findOrFail($productId);
+            $product = \App\Models\RewardItem::findOrFail($productId);
 
             $pointsCost = $product->points_cost;
             $variant = null;
@@ -66,10 +59,8 @@ class CartService
                     $prospectiveTotalQuantity += $existingItem->quantity;
                 }
 
-                // Check stock
-                if ($variant->stock_quantity < $prospectiveTotalQuantity) {
-                    throw new InsufficientStockException("Insufficient stock for variant: {$variant->display_name}");
-                }
+                // POD MODE: Skip stock validation for variant
+                // No stock check needed
             }
 
             // Check if an item with the same product_id and product_variant_id already exists
@@ -99,25 +90,14 @@ class CartService
 
     /**
      * Update the quantity of an item in the cart
-     *
-     * @param User $user
-     * @param int $itemId
-     * @param int $quantity
-     * @return Cart
      */
     public function updateItemQuantity(User $user, int $itemId, int $quantity): Cart
     {
         $cart = $this->getActiveCart($user);
         $item = $cart->items()->where('id', $itemId)->firstOrFail();
 
-        // Perform stock check if the item has an associated variant and the new quantity is positive
-        if ($item->product_variant_id && $quantity > 0) {
-            $variant = ProductVariant::findOrFail($item->product_variant_id);
-
-            if ($variant->stock_quantity < $quantity) {
-                throw new InsufficientStockException("Insufficient stock for variant: {$variant->display_name}");
-            }
-        }
+        // POD MODE: Skip stock validation for update
+        // No stock check needed
 
         if ($quantity <= 0) {
             $item->delete();
@@ -132,10 +112,6 @@ class CartService
 
     /**
      * Remove an item from the cart
-     *
-     * @param User $user
-     * @param int $itemId
-     * @return Cart
      */
     public function removeItem(User $user, int $itemId): Cart
     {
@@ -150,9 +126,6 @@ class CartService
 
     /**
      * Clear all items from the cart
-     *
-     * @param User $user
-     * @return void
      */
     public function clearCart(User $user): void
     {

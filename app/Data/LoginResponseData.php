@@ -9,9 +9,8 @@ class LoginResponseData extends Data
     public function __construct(
         public string $token,
         public array $user,
-    ) {
-    }
-    
+    ) {}
+
     public static function fromServiceResponse(string $token, array $user): self
     {
         try {

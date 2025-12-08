@@ -2,12 +2,12 @@
 
 namespace App\Jobs;
 
-use App\Models\User;
-use App\Models\Achievement;
-use App\Models\UserAchievement;
-use App\Services\EconomyService;
-use App\Notifications\AchievementUnlockedNotification;
 use App\Events\AchievementUnlocked;
+use App\Models\Achievement;
+use App\Models\User;
+use App\Models\UserAchievement;
+use App\Notifications\AchievementUnlockedNotification;
+use App\Services\EconomyService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -19,6 +19,7 @@ class UnlockAchievement implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public User $user;
+
     public Achievement $achievement;
 
     public function __construct(User $user, Achievement $achievement)
@@ -34,13 +35,13 @@ class UnlockAchievement implements ShouldQueue
             ->where('achievement_key', $this->achievement->achievement_key)
             ->first();
 
-        if (!$userAchievement) {
+        if (! $userAchievement) {
             // This shouldn't happen if called properly, but handle gracefully
             return;
         }
 
         // Mark as unlocked if not already
-        if (!$userAchievement->unlocked_at) {
+        if (! $userAchievement->unlocked_at) {
             $userAchievement->update(['unlocked_at' => now()]);
         }
 

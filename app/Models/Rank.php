@@ -5,13 +5,36 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * @property int $id
+ * @property string $key
+ * @property string $name
+ * @property string|null $description
+ * @property int $points_required
+ * @property float $point_multiplier
+ * @property bool $is_active
+ * @property int|null $sort_order
+ * @property array|null $benefits
+ * @property \Carbon\Carbon $created_at
+ * @property \Carbon\Carbon $updated_at
+ */
 class Rank extends Model
 {
     use HasFactory;
+
+    protected static function boot()
+    {
+        parent::boot();
+        static::saved(function () {
+            \Illuminate\Support\Facades\Cache::forget('canna_rank_structure_dtos_v2');
+            \Illuminate\Support\Facades\Cache::forget('rank_structure');
+            \Illuminate\Support\Facades\Cache::forget('all_ranks');
+        });
+    }
     /**
      * The attributes that are mass assignable.
      *
-     * @var array<int, string>
+     * @var list<string>
      */
     protected $fillable = [
         'key',

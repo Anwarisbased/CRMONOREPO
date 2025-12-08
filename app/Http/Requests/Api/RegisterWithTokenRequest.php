@@ -3,10 +3,6 @@
 namespace App\Http\Requests\Api;
 
 use Illuminate\Foundation\Http\FormRequest;
-use App\Domain\ValueObjects\EmailAddress;
-use App\Domain\ValueObjects\PlainTextPassword;
-use App\Domain\ValueObjects\PhoneNumber;
-use App\Domain\ValueObjects\ReferralCode;
 
 class RegisterWithTokenRequest extends FormRequest
 {

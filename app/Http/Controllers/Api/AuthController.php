@@ -24,34 +24,25 @@ class AuthController extends Controller
     {
         $validated = $request->validated();
 
-        // Build domain value objects expected by the service
-        $emailVO = \App\Domain\ValueObjects\EmailAddress::fromString($validated['email']);
-        $passwordVO = \App\Domain\ValueObjects\PlainTextPassword::fromString($validated['password']);
-        $firstName = $validated['first_name'] ?? ($validated['firstName'] ?? '');
-        $lastName = $validated['last_name'] ?? ($validated['lastName'] ?? '');
-        $phone = !empty($validated['phone']) ? \App\Domain\ValueObjects\PhoneNumber::fromString($validated['phone']) : null;
-        $agreedToTerms = (bool) ($validated['agreed_to_terms'] ?? $validated['agreedToTerms'] ?? false);
-        $agreedToMarketing = (bool) ($validated['agreed_to_marketing'] ?? $validated['agreedToMarketing'] ?? false);
-        $referral = !empty($validated['referral_code_used']) ? \App\Domain\ValueObjects\ReferralCode::fromString($validated['referral_code_used']) : null;
-
+        // Primitives passed directly
         $user = $this->userService->createUser(
-            $emailVO,
-            $passwordVO,
-            $firstName,
-            $lastName,
-            $phone,
-            $agreedToTerms,
-            $agreedToMarketing,
-            $referral
+            $validated['email'],
+            $validated['password'],
+            $validated['first_name'],
+            $validated['last_name'] ?? '',
+            $validated['phone'] ?? null,
+            (bool) ($validated['agreed_to_terms']),
+            (bool) ($validated['agreed_to_marketing'] ?? false),
+            $validated['referral_code_used'] ?? null
         );
 
-        $authData = $this->userService->login($emailVO->value, $validated['password']);
+        $authData = $this->userService->login($validated['email'], $validated['password']);
 
         return response()->json([
             'success' => true,
             'data' => [
                 'token' => $authData['token'],
-                'user' => $authData['user']
+                'user' => $authData['user']->refresh()
             ],
             'message' => 'User registered successfully'
         ], 201);
@@ -80,7 +71,17 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
-        $request->user()->currentAccessToken()->delete();
+        $user = $request->user();
+        
+        // Only delete if it's a real database token (Mobile/API), not a cookie session
+        if ($user->currentAccessToken() && !($user->currentAccessToken() instanceof \Laravel\Sanctum\TransientToken)) {
+            $user->currentAccessToken()->delete();
+        }
+        
+        // For cookie-based sessions, the guard handles the logout via session invalidation
+        if (auth()->guard('web')->check()) {
+            auth()->guard('web')->logout();
+        }
 
         return response()->json([
             'success' => true,
@@ -90,26 +91,20 @@ class AuthController extends Controller
 
     public function requestPasswordReset(RequestPasswordResetRequest $request)
     {
-        $this->userService->requestPasswordReset($request->email);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'If an account with that email exists, a password reset link has been sent.'
-        ], 200);
+        // Use getter that returns primitive string
+        $this->userService->request_password_reset($request->getEmail());
+        return response()->json(['success' => true, 'message' => 'Password reset link sent.']);
     }
 
     public function performPasswordReset(PerformPasswordResetRequest $request)
     {
-        $this->userService->performPasswordReset(
-            $request->email,
-            $request->password,
-            $request->token
+        // Use getters that return primitive strings
+        $this->userService->perform_password_reset(
+            $request->getToken(),
+            $request->getEmail(),
+            $request->getNewPassword()
         );
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Your password has been reset successfully. You can now log in with your new password.'
-        ], 200);
+        return response()->json(['success' => true, 'message' => 'Password reset successfully.']);
     }
 
     public function registerWithToken(RegisterWithTokenRequest $request)

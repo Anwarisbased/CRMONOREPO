@@ -185,7 +185,7 @@ return [
         ],
 
         'mail' => [
-            'to' => env('BACKUP_NOTIFICATION_EMAIL'),
+            'to' => env('BACKUP_NOTIFICATION_EMAIL', 'admin@example.com'),
 
             'from' => [
                 'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
@@ -194,7 +194,7 @@ return [
         ],
 
         'slack' => [
-            'webhook_url' => env('BACKUP_SLACK_WEBHOOK_URL'),
+            'webhook_url' => env('BACKUP_SLACK_WEBHOOK_URL', ''),
 
             /*
              * If this is set to null the default channel of the webhook will be used.

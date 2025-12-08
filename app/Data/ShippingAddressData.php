@@ -13,29 +13,8 @@ class ShippingAddressData extends Data
         public string $city,
         public string $state,
         public string $postcode,
-    ) {
-    }
-    
-    public static function fromShippingAddressDTO(\App\DTO\ShippingAddressDTO $dto): self
-    {
-        try {
-            return new self(
-                firstName: $dto->firstName,
-                lastName: $dto->lastName,
-                address1: $dto->address1,
-                city: $dto->city,
-                state: $dto->state,
-                postcode: $dto->postcode
-            );
-        } catch (\Throwable $e) {
-            throw new \App\Exceptions\DataTransformationException(
-                \App\DTO\ShippingAddressDTO::class,
-                self::class,
-                $e->getMessage()
-            );
-        }
-    }
-    
+    ) {}
+
     public static function createEmpty(): self
     {
         try {

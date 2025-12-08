@@ -3,20 +3,21 @@
 namespace App\Jobs;
 
 use App\Models\User;
-use App\Models\Achievement;
 use App\Services\AchievementService;
 use Illuminate\Bus\Queueable;
-use Illuminate\Queue\SerializesModels;
-use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\SerializesModels;
 
 class EvaluateAchievementCriteria implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public $user;
+
     public $event;
+
     public $context;
 
     public function __construct(User $user, string $event, array $context = [])

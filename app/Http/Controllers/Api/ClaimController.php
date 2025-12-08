@@ -79,9 +79,6 @@ class ClaimController extends Controller
             Cache::put("unauth_claim_{$registrationToken}", $code, now()->addMinutes(30));
         }
 
-        // Also cache for quick expiry if needed by older code paths
-        Cache::put("unauth_claim_{$registrationToken}", $code, now()->addMinutes(30));
-
         // Return the registration token for the client to use during registration
         return response()->json([
             'status' => 'success',

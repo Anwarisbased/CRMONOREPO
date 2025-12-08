@@ -11,6 +11,19 @@ use Illuminate\Support\Collection;
  * Product Variant Model
  * Represents different variants of a product (sizes, colors, etc.)
  */
+/**
+ * @property int $id
+ * @property int $product_id
+ * @property string $sku
+ * @property string|null $display_name
+ * @property int|null $points_cost
+ * @property int|null $effective_points_cost
+ * @property int $stock_quantity
+ * @property array|null $meta_data
+ * @property \Carbon\Carbon $created_at
+ * @property \Carbon\Carbon $updated_at
+ * @property-read \App\Models\RewardItem $product
+ */
 class ProductVariant extends Model
 {
     use HasFactory;
@@ -18,7 +31,7 @@ class ProductVariant extends Model
     /**
      * The attributes that are mass assignable.
      *
-     * @var array<int, string>
+     * @var list<string>
      */
     protected $fillable = [
         'product_id',
@@ -43,11 +56,11 @@ class ProductVariant extends Model
     ];
 
     /**
-     * Get the product that owns the variant.
+     * Get the reward item that owns the variant.
      */
-    public function product(): BelongsTo
+    public function rewardItem(): BelongsTo
     {
-        return $this->belongsTo(Product::class);
+        return $this->belongsTo(RewardItem::class, 'product_id'); // Keeping product_id column for now
     }
 
     /**
@@ -74,5 +87,14 @@ class ProductVariant extends Model
             ->join(' / ');
 
         return $attributes ?: 'Default';
+    }
+
+    /**
+     * POD MODE: Override stock check to always return true.
+     * Used by frontend to determine if "Add to Cart" button should be enabled.
+     */
+    public function getIsStockedAttribute(): bool
+    {
+        return true;
     }
 }

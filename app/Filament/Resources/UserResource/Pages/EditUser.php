@@ -7,6 +7,7 @@ use Filament\Actions;
 use Filament\Resources\Pages\EditRecord;
 use App\Services\ReferralService;
 use Illuminate\Support\Facades\App;
+use Filament\Notifications\Notification;
 
 class EditUser extends EditRecord
 {
@@ -19,11 +20,14 @@ class EditUser extends EditRecord
                 ->label('Generate Referral Code (Manual)')
                 ->action(function () {
                     $referralService = App::make(ReferralService::class);
-                    $referralService->generate_code_for_new_user($this->record->id, $this->record->name ?: 'User');
-                    $this->notify('success', 'Referral code generated successfully!');
+                    $referralService->generateReferralCodeForUser($this->record);
+                    Notification::make()
+                        ->title('Referral code generated successfully!')
+                        ->success()
+                        ->send();
                     $this->record->refresh();
                 })
-                ->visible(fn () => empty($this->record->meta['_canna_referral_code'] ?? null))
+                ->visible(fn () => empty($this->record->referral_code))
                 ->requiresConfirmation()
                 ->color('secondary'),
             Actions\ViewAction::make(),

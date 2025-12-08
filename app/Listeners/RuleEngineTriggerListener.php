@@ -2,8 +2,6 @@
 
 namespace App\Listeners;
 
-use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Queue\InteractsWithQueue;
 use App\Services\RulesEngineService;
 
 class RuleEngineTriggerListener
@@ -23,14 +21,14 @@ class RuleEngineTriggerListener
     {
         // Get the event class name
         $eventName = get_class($event);
-        
+
         // Extract event properties into context array
         $context = $this->extractContextFromEvent($event);
-        
+
         // Process the event through the rules engine
         $this->rulesEngine->processEvent($eventName, $context);
     }
-    
+
     /**
      * Subscribe to all major business events
      */
@@ -38,8 +36,8 @@ class RuleEngineTriggerListener
     {
         // Subscribe to all events that might trigger rules
         $events->listen([
-            'App\Events\ProductScanned',
-            'App\Events\StandardProductScanned',
+            // 'App\Events\ProductScanned', // REMOVED: Class does not exist
+            'App\Events\StandardProductScanned', // ADDED: Correct event class
             'App\Events\FirstProductScanned',
             'App\Events\OrderCreated',
             'App\Events\OrderStatusChanged',
@@ -59,10 +57,10 @@ class RuleEngineTriggerListener
     private function extractContextFromEvent($event): array
     {
         $context = [];
-        
+
         // Get all public properties of the event
         $eventProperties = get_object_vars($event);
-        
+
         foreach ($eventProperties as $key => $value) {
             if ($value instanceof \App\Models\User) {
                 // If it's a User model, include relevant user data
@@ -85,7 +83,7 @@ class RuleEngineTriggerListener
                     'points_cost' => $value->points_cost,
                     'user_id' => $value->user_id,
                 ];
-            } elseif ($value instanceof \App\Models\Product) {
+            } elseif ($value instanceof \App\Models\RewardItem) {
                 // If it's a Product model, include relevant product data
                 $context['product'] = $value;
                 $context['product_snapshot'] = [
@@ -109,7 +107,7 @@ class RuleEngineTriggerListener
                 $context[$key] = $value;
             }
         }
-        
+
         return $context;
     }
 }

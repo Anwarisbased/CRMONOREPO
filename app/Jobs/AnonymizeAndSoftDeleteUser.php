@@ -32,20 +32,22 @@ class AnonymizeAndSoftDeleteUser implements ShouldQueue
         // Use `withTrashed` to ensure we can find the user even if the job fails and retries
         $user = User::withTrashed()->find($this->userId);
 
-        if (!$user) {
+        if (! $user) {
             Log::warning("Attempted to delete non-existent user with ID: {$this->userId}");
+
             return;
         }
-        
+
         // Prevent re-running on an already deleted user
         if ($user->deleted_at) {
             Log::info("User with ID: {$this->userId} has already been soft-deleted. Skipping job.");
+
             return;
         }
 
         DB::transaction(function () use ($user) {
-            $anonymizedEmail = $user->id . '_' . time() . '@deleted.user';
-            
+            $anonymizedEmail = $user->id.'_'.time().'@deleted.user';
+
             // 1. Anonymize the `users` table
             $user->forceFill([ // Use forceFill to bypass mass assignment protection
                 'name' => 'Deleted User',
@@ -56,16 +58,9 @@ class AnonymizeAndSoftDeleteUser implements ShouldQueue
                 'phone_number' => null,
                 'date_of_birth' => null,
                 'password' => bcrypt(Str::random(60)), // Invalidate password
+                'referral_code' => null, // Release the code to prevent ghost referrals
                 'remember_token' => null,
                 'is_admin' => false,
-                'shipping_first_name' => null,
-                'shipping_last_name' => null,
-                'shipping_address_1' => null,
-                'shipping_address_2' => null,
-                'shipping_city' => null,
-                'shipping_state' => null,
-                'shipping_postcode' => null,
-                'shipping_country' => null,
                 'meta' => [], // Clear all meta
             ])->save();
 

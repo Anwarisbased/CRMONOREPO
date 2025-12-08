@@ -8,9 +8,7 @@ use Illuminate\Support\Facades\Cache;
 
 class RulesEngineService
 {
-    public function __construct(private RuleActionService $actionService)
-    {
-    }
+    public function __construct(private RuleActionService $actionService) {}
 
     /**
      * Process an event by checking all active rules that match the event name
@@ -64,13 +62,13 @@ class RulesEngineService
 
         // Combine results based on the rule's conditions logic
         if ($rule->conditions_logic === 'AND') {
-            return !in_array(false, $results);
+            return ! in_array(false, $results);
         } elseif ($rule->conditions_logic === 'OR') {
             return in_array(true, $results);
         }
 
         // Default to AND logic if not specified correctly
-        return !in_array(false, $results);
+        return ! in_array(false, $results);
     }
 
     /**
@@ -99,33 +97,43 @@ class RulesEngineService
             case '<=':
                 return $actualValue <= $condition->value;
             case 'contains':
+                if (is_array($actualValue)) {
+                    return in_array($condition->value, $actualValue);
+                }
+
                 return is_string($actualValue) && str_contains($actualValue, $condition->value);
             case 'not_contains':
-                return is_string($actualValue) && !str_contains($actualValue, $condition->value);
+                if (is_array($actualValue)) {
+                    return ! in_array($condition->value, $actualValue);
+                }
+
+                return is_string($actualValue) && ! str_contains($actualValue, $condition->value);
             case 'starts_with':
                 return is_string($actualValue) && str_starts_with($actualValue, $condition->value);
             case 'ends_with':
                 return is_string($actualValue) && str_ends_with($actualValue, $condition->value);
             case 'in':
                 $values = explode(',', $condition->value);
+
                 return in_array($actualValue, $values);
             case 'not_in':
                 $values = explode(',', $condition->value);
-                return !in_array($actualValue, $values);
+
+                return ! in_array($actualValue, $values);
             case 'is_empty':
                 return empty($actualValue);
             case 'is_not_empty':
-                return !empty($actualValue);
+                return ! empty($actualValue);
             case 'is_null':
                 return is_null($actualValue);
             case 'is_not_null':
-                return !is_null($actualValue);
+                return ! is_null($actualValue);
             default:
                 // Default to equality check if operator is unknown
                 return $actualValue === $condition->value;
         }
     }
-    
+
     /**
      * Evaluate a conditions array (for backward compatibility)
      */
@@ -134,31 +142,31 @@ class RulesEngineService
         if (empty($conditions)) {
             return true;
         }
-        
+
         // This is for backward compatibility with the old system
         // In the new system, we work with Rule, RuleCondition, and RuleAction models
         $results = [];
-        
+
         foreach ($conditions as $condition) {
             // Extract condition properties
             $field = $condition['field'] ?? '';
             $operator = $condition['operator'] ?? '==';
             $value = $condition['value'] ?? '';
-            
+
             // Create a temporary RuleCondition-like object for evaluation
             $tempCondition = (object) [
                 'field' => $field,
                 'operator' => $operator,
-                'value' => $value
+                'value' => $value,
             ];
-            
+
             $results[] = $this->evaluateLegacyCondition($tempCondition, $context);
         }
-        
+
         // Default to AND logic if not specified
-        return !in_array(false, $results);
+        return ! in_array(false, $results);
     }
-    
+
     /**
      * Evaluate a legacy condition (for backward compatibility)
      */
@@ -185,27 +193,37 @@ class RulesEngineService
             case '<=':
                 return $actualValue <= $condition->value;
             case 'contains':
+                if (is_array($actualValue)) {
+                    return in_array($condition->value, $actualValue);
+                }
+
                 return is_string($actualValue) && str_contains($actualValue, $condition->value);
             case 'not_contains':
-                return is_string($actualValue) && !str_contains($actualValue, $condition->value);
+                if (is_array($actualValue)) {
+                    return ! in_array($condition->value, $actualValue);
+                }
+
+                return is_string($actualValue) && ! str_contains($actualValue, $condition->value);
             case 'starts_with':
                 return is_string($actualValue) && str_starts_with($actualValue, $condition->value);
             case 'ends_with':
                 return is_string($actualValue) && str_ends_with($actualValue, $condition->value);
             case 'in':
                 $values = explode(',', $condition->value);
+
                 return in_array($actualValue, $values);
             case 'not_in':
                 $values = explode(',', $condition->value);
-                return !in_array($actualValue, $values);
+
+                return ! in_array($actualValue, $values);
             case 'is_empty':
                 return empty($actualValue);
             case 'is_not_empty':
-                return !empty($actualValue);
+                return ! empty($actualValue);
             case 'is_null':
                 return is_null($actualValue);
             case 'is_not_null':
-                return !is_null($actualValue);
+                return ! is_null($actualValue);
             default:
                 // Default to equality check if operator is unknown
                 return $actualValue === $condition->value;

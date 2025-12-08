@@ -20,9 +20,12 @@ class ProfileController extends Controller
 
     public function getProfile(Request $request)
     {
+        // Use the service to get rich data (addresses, stats, etc)
+        // Pass primitive int
+        $profileData = $this->userService->get_full_profile_data($request->user()->id);
+
         return response()->json([
-            'success' => true,
-            'data' => $request->user()
+            'data' => $profileData
         ], 200);
     }
 

@@ -30,7 +30,7 @@ class CustomFieldResource extends Resource
                         'dropdown' => 'Dropdown',
                     ])
                     ->required(),
-                Forms\Components\KeyValue::make('options')
+                \Filament\Forms\Components\KeyValue::make('options')
                     ->helperText('For Dropdown type only.')
                     ->visible(fn ($get) => $get('type') === 'dropdown'),
             ]);

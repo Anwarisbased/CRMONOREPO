@@ -15,6 +15,7 @@ class RedeemRewardRequest extends FormRequest
     {
         return [
             'product_id' => 'required|integer|exists:products,id',
+            'variant_id' => 'nullable|integer|exists:product_variants,id',
             'shipping_details' => 'required|array',
             'shipping_details.first_name' => 'required|string|max:255',
             'shipping_details.last_name' => 'required|string|max:255',
@@ -24,7 +25,7 @@ class RedeemRewardRequest extends FormRequest
             'shipping_details.state' => 'required|string|size:2|regex:/^[A-Z]{2}$/',
             'shipping_details.postcode' => 'required|string|regex:/^\d{5}(-\d{4})?$/',
             'shipping_details.country' => 'nullable|string|max:255',
-            'shipping_details.phone' => 'nullable|string|max:20',
+            'shipping_details.phone' => 'required|string|max:20', // CHANGED: Made required for shipping logic consistency
         ];
     }
 

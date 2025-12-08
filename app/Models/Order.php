@@ -6,6 +6,32 @@ use App\Enums\OrderStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * @property int $id
+ * @property int $user_id
+ * @property string $order_number
+ * @property OrderStatus $status
+ * @property int $points_cost
+ * @property string|null $shipping_first_name
+ * @property string|null $shipping_last_name
+ * @property string|null $shipping_address_1
+ * @property string|null $shipping_address_2
+ * @property string|null $shipping_city
+ * @property string|null $shipping_state
+ * @property string|null $shipping_postcode
+ * @property string|null $shipping_country
+ * @property string|null $shipping_phone
+ * @property string|null $tracking_number
+ * @property \Carbon\Carbon|null $shipped_at
+ * @property \Carbon\Carbon|null $delivered_at
+ * @property bool $is_canna_redemption
+ * @property string|null $notes
+ * @property array|null $meta_data
+ * @property \Carbon\Carbon $created_at
+ * @property \Carbon\Carbon $updated_at
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\OrderItem> $items
+ * @property-read \App\Models\User $user
+ */
 class Order extends Model
 {
     use HasFactory;
@@ -22,14 +48,14 @@ class Order extends Model
             
             // Set a default status if none is provided
             if (empty($order->status)) {
-                $order->status = 'pending';
+                $order->status = OrderStatus::PENDING->value;
             }
         });
         
         static::saving(function ($order) {
             // Ensure status is always a valid enum value
             if (empty($order->status)) {
-                $order->status = 'pending';
+                $order->status = OrderStatus::PENDING->value;
             }
         });
     }
@@ -68,7 +94,7 @@ class Order extends Model
     // Relationships
     public function user()
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class)->withTrashed();
     }
     
     public function items()
@@ -79,17 +105,8 @@ class Order extends Model
     // Accessors
     public function getOrderNumberAttribute($value)
     {
-        return $value ?? 'CR-' . str_pad($this->id, 6, '0', STR_PAD_LEFT);
-    }
-    
-    public function getStatusAttribute($value)
-    {
-        // If it's an enum instance, return its string value
-        if ($value instanceof \App\Enums\OrderStatus) {
-            return $value->value;
-        }
-        
-        return $value ?? 'processing';
+        // Fix str_pad parameter type (needs string)
+        return $value ?? 'CR-' . str_pad((string)$this->id, 6, '0', STR_PAD_LEFT);
     }
     
     // Scopes
@@ -129,17 +146,17 @@ class Order extends Model
     
     public function canBeCancelled(): bool
     {
-        return in_array($this->status, ['pending', 'processing']);
+        return in_array($this->status, [OrderStatus::PENDING, OrderStatus::PROCESSING]);
     }
     
     public function markAsShipped(string $trackingNumber = null): void
     {
         $this->update([
-            'status' => 'shipped',
+            'status' => OrderStatus::SHIPPED->value,
             'shipped_at' => now(),
             'tracking_number' => $trackingNumber,
         ]);
-        
+
         event(new \App\Events\OrderShipped($this));
     }
 }

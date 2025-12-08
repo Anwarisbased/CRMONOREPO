@@ -1,68 +1,67 @@
 <?php
+
 namespace App\Services;
 
-use App\Domain\MetaKeys;
-use App\Domain\ValueObjects\UserId;
 use Illuminate\Support\Facades\Log;
 
 /**
  * CDP Service
- *
- * The single, centralized gateway for all communication to the Customer Data Platform.
+ * Simplified: Uses int instead of UserId
  */
-class CDPService {
+class CDPService
+{
     private RankService $rankService;
 
-    public function __construct(RankService $rankService) {
+    public function __construct(RankService $rankService)
+    {
         $this->rankService = $rankService;
     }
 
     /**
      * The single entry point for tracking all events.
      */
-    public function track( UserId $user_id, string $event_name, array $properties = [] ) {
-        $user_snapshot = $this->build_user_snapshot( $user_id );
-        $final_payload = array_merge( $properties, [ 'user_snapshot' => $user_snapshot ] );
+    public function track(int $user_id, string $event_name, array $properties = [])
+    {
+        $user_snapshot = $this->build_user_snapshot($user_id);
+        $final_payload = array_merge($properties, ['user_snapshot' => $user_snapshot]);
 
         // In a real implementation, this is where you would get your API keys.
         // For now, we will log the event to the debug log instead of making a real API call.
         // This allows us to develop and test the event structure without needing live credentials.
-        Log::info('[CannaRewards CDP Event] User ID: ' . $user_id->toInt() . ' | Event: ' . $event_name . ' | Payload: ' . json_encode($final_payload));
+        Log::info('[CannaRewards CDP Event] User ID: '.$user_id.' | Event: '.$event_name.' | Payload: '.json_encode($final_payload));
     }
 
     /**
      * Builds the rich user snapshot object that is attached to every event.
      */
-    private function build_user_snapshot( UserId $user_id ): array {
-        $user = \App\Models\User::find($user_id->toInt());
-        if ( ! $user ) {
+    private function build_user_snapshot(int $user_id): array
+    {
+        $user = \App\Models\User::find($user_id);
+        if (! $user) {
             return [];
         }
 
-        $userIdVO = $user_id;
-        $rank_dto = $this->rankService->getUserRank($userIdVO);
-        
-        $userMeta = $user->meta ?: [];
+        $rank_dto = $this->rankService->getUserRank($user_id);
 
-        // Get points from user model and meta
-        $points_balance = (int) ($userMeta[MetaKeys::POINTS_BALANCE] ?? $user->points_balance ?? 0);
-        $lifetime_points = (int) ($userMeta[MetaKeys::LIFETIME_POINTS] ?? $user->lifetime_points ?? 0);
+        // Get points from user model
+        $points_balance = (int) $user->points_balance;
+        $lifetime_points = (int) $user->lifetime_points;
 
         return [
             'identity' => [
-                'user_id'    => $user_id,
-                'email'      => $user->email,
-                'first_name' => $userMeta['first_name'] ?? $user->first_name ?? '',
-                'created_at' => $user->created_at . 'Z',
+                'user_id' => $user_id,
+                'email' => $user->email,
+                'first_name' => $user->first_name ?? '',
+                'created_at' => $user->created_at.'Z',
             ],
-            'economy'  => [
+            'economy' => [
                 'points_balance' => $points_balance,
                 'lifetime_points' => $lifetime_points,
             ],
             'status' => [
                 'rank_key' => (string) $rank_dto->key,
                 'rank_name' => $rank_dto->name,
-            ]
+            ],
         ];
     }
 }

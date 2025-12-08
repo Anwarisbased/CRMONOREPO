@@ -4,8 +4,6 @@ namespace App\Listeners;
 
 use App\Events\PointsToBeGranted;
 use App\Models\User;
-use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Queue\InteractsWithQueue;
 
 class PointsToBeGrantedListener
 {
@@ -25,7 +23,7 @@ class PointsToBeGrantedListener
     public function handle(PointsToBeGranted $event): void
     {
         $payload = $event->payload;
-        
+
         if (isset($payload['user_id'], $payload['points'], $payload['description'])) {
             $user = User::find($payload['user_id']);
             if ($user) {

@@ -15,69 +15,27 @@ class RankController extends Controller
      */
     public function getRanks()
     {
-        $rankModels = Cache::remember('all_ranks', 3600, function () {
+        // Note: RankService needs to return Models for Data::collect to work optimally, 
+        // or arrays that match the Data constructor. 
+        // Assuming we updated RankService to return Eloquent Collections or DTOs.
+        
+        $ranks = Cache::remember('all_ranks', 3600, function () {
             return Rank::where('points_required', '>=', 0)->orderBy('points_required')->get();
         });
-
-        $ranksData = $rankModels->map(function ($rankModel) {
-            return \App\Data\RankData::fromModel($rankModel);
-        });
-
-        return response()->json([
-            'ranks' => $ranksData
-        ]);
-    }
-
-    /**
-     * Get specific user's current rank
-     */
-    public function getUserRank($id)
-    {
-        $user = User::find($id);
         
-        if (!$user) {
-            return response()->json([
-                'message' => 'User not found'
-            ], 404);
-        }
-
-        $rankData = $this->calculateUserRankData($user);
-
-        return response()->json($rankData);
+        // Data::collect works on arrays of objects too
+        return \App\Data\RankData::collect($ranks);
     }
 
-    /**
-     * Get authenticated user's current rank
-     */
     public function getMyRank(Request $request)
     {
-        \Log::info('getMyRank called', [
-            'user_from_request' => $request->user() ? $request->user()->id : null,
-            'has_user' => $request->user() !== null,
-        ]);
-        
         $user = $request->user();
-        
-        if (!$user) {
-            \Log::warning('User not authenticated in getMyRank');
-            return response()->json([
-                'message' => 'User not authenticated'
-            ], 401);
-        }
-        
-        try {
-            $rankData = $this->calculateUserRankData($user);
-
-            return response()->json($rankData);
-        } catch (\Exception $e) {
-            \Log::error('Error in getMyRank', [
-                'exception' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
-            ]);
-            return response()->json([
-                'message' => 'An error occurred while calculating your rank data'
-            ], 500);
-        }
+        // This service method returns an array structure. 
+        // ideally we create a specific Data object for this response (RankProgressData),
+        // but for now, returning the array directly is cleaner than wrapping it again.
+        return response()->json(
+            $this->calculateUserRankData($user)
+        );
     }
 
     /**

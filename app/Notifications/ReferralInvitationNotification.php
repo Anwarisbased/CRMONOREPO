@@ -38,12 +38,13 @@ class ReferralInvitationNotification extends Notification
      */
     public function toMail(object $notifiable): MailMessage
     {
+        $frontendUrl = config('app.frontend_url');
         return (new MailMessage)
                     ->subject("{$this->referrerName} invited you to join CannaRewards!")
                     ->greeting('Hello!')
                     ->line("{$this->referrerName} thinks you'd love CannaRewards and wants to invite you to join!")
                     ->line("Use the referral code {$this->referralCode} when signing up to earn bonus points.")
-                    ->action('Join Now', url('/register?ref=' . $this->referralCode))
+                    ->action('Join Now', $frontendUrl . '/register?ref=' . $this->referralCode)
                     ->line('Thanks for being part of our community!');
     }
 

@@ -23,6 +23,7 @@ class DataCachingService
     private function generateCacheKey(string $dataClass, mixed $identifier): string
     {
         $identifier = is_object($identifier) ? $identifier->id ?? $identifier : $identifier;
+
         return sprintf(
             '%s:%s:%s',
             self::CACHE_PREFIX,
@@ -37,6 +38,7 @@ class DataCachingService
     public function get(string $dataClass, mixed $identifier): mixed
     {
         $key = $this->generateCacheKey($dataClass, $identifier);
+
         return Cache::get($key);
     }
 
@@ -47,7 +49,7 @@ class DataCachingService
     {
         $key = $this->generateCacheKey($dataClass, $identifier);
         $ttl = $ttl ?? self::DEFAULT_TTL;
-        
+
         Cache::put($key, $data, now()->addMinutes($ttl));
     }
 

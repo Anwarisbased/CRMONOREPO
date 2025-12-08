@@ -107,15 +107,10 @@ class OrderResource extends Resource
                 Tables\Columns\SelectColumn::make('status')
                     ->options(OrderStatus::class)
                     ->action(function (Order $record, $state): void {
-                        $record->update(['status' => $state]);
-                    })
-                    ->color(fn (string $state): string => match ($state) {
-                        'pending' => 'warning',
-                        'processing' => 'info',
-                        'shipped' => 'primary',
-                        'delivered' => 'success',
-                        'cancelled' => 'danger',
-                        default => 'gray',
+                        $statusEnum = \App\Enums\OrderStatus::tryFrom($state);
+                        if ($statusEnum) {
+                            app(\App\Services\OrderService::class)->updateOrderStatus($record, $statusEnum);
+                        }
                     }),
                 Tables\Columns\TextColumn::make('points_cost')
                     ->sortable(),
@@ -127,7 +122,21 @@ class OrderResource extends Resource
                 Tables\Filters\SelectFilter::make('status')
                     ->options(OrderStatus::class),
                 Tables\Filters\Filter::make('created_at')
-                    ->date(),
+                    ->form([
+                        Forms\Components\DatePicker::make('created_from'),
+                        Forms\Components\DatePicker::make('created_until'),
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        return $query
+                            ->when(
+                                $data['created_from'],
+                                fn (Builder $query, $date): Builder => $query->whereDate('created_at', '>=', $date)
+                            )
+                            ->when(
+                                $data['created_until'],
+                                fn (Builder $query, $date): Builder => $query->whereDate('created_at', '<=', $date)
+                            );
+                    }),
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),

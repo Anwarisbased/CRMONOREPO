@@ -2,9 +2,8 @@
 
 namespace App\Data;
 
-use Spatie\LaravelData\Data;
 use Spatie\LaravelData\Attributes\MapName;
-use Spatie\LaravelData\Attributes\Validation;
+use Spatie\LaravelData\Data;
 use Spatie\LaravelData\Mappers\SnakeCaseMapper;
 
 #[MapName(SnakeCaseMapper::class)]
@@ -12,16 +11,14 @@ class ReferralData extends Data
 {
     public function __construct(
         public int $id,
-        #[Validation(['email'])]
         public string $inviteeEmail,
         public string $status,
         public ?string $convertedAt,
         public ?int $bonusPointsAwarded,
         public string $createdAt,
-    ) {
-    }
+    ) {}
 
-    public static function fromServiceResponse(array $referral): self
+    public static function fromArray(array $referral): self
     {
         try {
             return new self(
@@ -41,5 +38,3 @@ class ReferralData extends Data
         }
     }
 }
-
-

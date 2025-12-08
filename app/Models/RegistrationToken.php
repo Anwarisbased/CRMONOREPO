@@ -15,10 +15,8 @@ class RegistrationToken extends Model
         'used_at',
     ];
 
-    protected $dates = [
-        'used_at',
-        'created_at',
-        'updated_at',
+    protected $casts = [
+        'used_at' => 'datetime',
     ];
 
     public function isUsed(): bool

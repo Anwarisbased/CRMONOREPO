@@ -10,36 +10,26 @@ class UserObserver
 {
     /**
      * Handle the User "created" event.
+     * 
+     * NOTE: Disabled to prevent double-firing of UserCreated event.
+     * The event is already dispatched by:
+     * 1. User model boot() method for basic user creation
+     * 2. UserService for registration with proper referral context
      */
     public function created(User $user): void
     {
-        // Reload the user to make sure all attributes are fresh
-        $freshUser = $user->fresh();
-        
-        // Dispatch Laravel event to trigger referral code generation
-        Event::dispatch(new UserCreated([
-            'user_id' => $freshUser->id,
-            'firstName' => $freshUser->name ?: 'User',
-            'referral_code' => null // No referral code used when admin creates user
-        ]));
+        // Disabled - event is handled elsewhere with proper context
     }
 
     /**
      * Handle the User "updated" event.
+     * 
+     * NOTE: Disabled to prevent unnecessary event dispatches.
+     * Referral codes are generated during user creation, not on update.
      */
     public function updated(User $user): void
     {
-        // Reload the user to make sure all attributes and meta are fresh
-        $freshUser = $user->fresh();
-        
-        // Check if the user doesn't have a referral code, generate one if needed
-        if (empty($freshUser->meta['_canna_referral_code'] ?? null)) {
-            Event::dispatch(new UserCreated([
-                'user_id' => $freshUser->id,
-                'firstName' => $freshUser->name ?: 'User',
-                'referral_code' => null
-            ]));
-        }
+        // Disabled - referral codes handled during creation
     }
 
     /**

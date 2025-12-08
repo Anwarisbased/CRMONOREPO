@@ -13,7 +13,7 @@ class Rule extends Model
     /**
      * The attributes that are mass assignable.
      *
-     * @var array
+     * @var list<string>
      */
     protected $fillable = [
         'name',
@@ -28,7 +28,7 @@ class Rule extends Model
     /**
      * The attributes that should be cast.
      *
-     * @var array
+     * @var list<string>
      */
     protected function casts(): array
     {

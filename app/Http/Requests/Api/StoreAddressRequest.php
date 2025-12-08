@@ -28,7 +28,7 @@ class StoreAddressRequest extends FormRequest
             'address_1' => ['required', 'string', 'max:255'],
             'address_2' => ['nullable', 'string', 'max:255'],
             'city' => ['required', 'string', 'max:100'],
-            'state' => ['required', 'string', 'max:100'],
+            'state' => ['required', 'string', 'size:2', 'regex:/^[A-Z]{2}$/'],
             'postal_code' => ['required', 'string', 'max:20'],
             'country' => ['nullable', 'string', 'max:100'],
             'phone' => ['nullable', 'string', 'max:20'],

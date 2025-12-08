@@ -3,10 +3,8 @@
 namespace App\Jobs;
 
 use App\Models\Order;
-use App\Models\Product;
 use App\Models\User;
 use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
@@ -17,10 +15,12 @@ class CreateOrderFromRedemption implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     protected User $user;
-    protected Product $product;
+
+    protected \App\Models\RewardItem $product;
+
     protected array $shippingDetails;
 
-    public function __construct(User $user, Product $product, array $shippingDetails)
+    public function __construct(User $user, \App\Models\RewardItem $product, array $shippingDetails)
     {
         $this->user = $user;
         $this->product = $product;
@@ -46,7 +46,7 @@ class CreateOrderFromRedemption implements ShouldQueue
                 'is_canna_redemption' => true,
                 'notes' => 'Redeemed with CannaRewards points.',
             ]);
-            
+
             // Create order item
             \App\Models\OrderItem::create([
                 'order_id' => $order->id,
@@ -56,7 +56,7 @@ class CreateOrderFromRedemption implements ShouldQueue
                 'quantity' => 1,
                 'points_value' => $this->product->points_cost,
             ]);
-            
+
             // Update user's shipping address
             $this->user->update([
                 'shipping_first_name' => $this->shippingDetails['first_name'],
@@ -68,7 +68,7 @@ class CreateOrderFromRedemption implements ShouldQueue
                 'shipping_postcode' => $this->shippingDetails['postcode'],
                 'shipping_country' => $this->shippingDetails['country'] ?? 'US',
             ]);
-            
+
             return $order;
         });
     }

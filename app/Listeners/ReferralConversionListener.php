@@ -3,10 +3,8 @@
 namespace App\Listeners;
 
 use App\Events\FirstProductScanned;
-use App\Services\ReferralService;
-use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Queue\InteractsWithQueue;
 use App\Models\User;
+use App\Services\ReferralService;
 
 class ReferralConversionListener
 {
@@ -27,11 +25,11 @@ class ReferralConversionListener
     {
         // Extract user ID from the event context
         $userId = $event->context['user_snapshot']['identity']['user_id'] ?? null;
-        
+
         if ($userId) {
             // Get the user model
             $user = User::find($userId);
-            
+
             if ($user) {
                 // Use the referral service to handle conversion
                 $this->referralService->processConversion($user);

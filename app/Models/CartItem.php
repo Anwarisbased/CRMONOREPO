@@ -17,7 +17,7 @@ class CartItem extends Model
     /**
      * The attributes that are mass assignable.
      *
-     * @var array<int, string>
+     * @var list<string>
      */
     protected $fillable = [
         'cart_id',
@@ -40,7 +40,7 @@ class CartItem extends Model
     /**
      * The relationships that should always be loaded.
      *
-     * @var array
+     * @var list<string>
      */
     protected $with = ['product', 'variant'];
 
@@ -57,7 +57,7 @@ class CartItem extends Model
      */
     public function product(): BelongsTo
     {
-        return $this->belongsTo(Product::class);
+        return $this->belongsTo(RewardItem::class, 'product_id');
     }
 
     /**

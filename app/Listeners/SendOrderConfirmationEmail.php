@@ -6,7 +6,6 @@ use App\Events\RewardRedeemed;
 use App\Notifications\OrderConfirmationNotification;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Queue\InteractsWithQueue;
-use Illuminate\Support\Facades\Notification;
 
 class SendOrderConfirmationEmail implements ShouldQueue
 {

@@ -6,7 +6,6 @@ use App\Events\UserPointsGranted;
 use App\Services\RankService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Queue\InteractsWithQueue;
-use Illuminate\Support\Facades\Log;
 
 class CheckForRankUpdateListener implements ShouldQueue
 {

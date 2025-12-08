@@ -2,9 +2,9 @@
 
 namespace App\Data\Wishlist;
 
-use Spatie\LaravelData\Data;
 use App\Models\Wishlist;
 use Spatie\LaravelData\Attributes\MapName;
+use Spatie\LaravelData\Data;
 use Spatie\LaravelData\Mappers\SnakeCaseMapper;
 
 #[MapName(SnakeCaseMapper::class)]
@@ -24,27 +24,27 @@ class WishlistItemData extends Data
     public static function fromModel(Wishlist $item): self
     {
         $product = $item->product;
-        $variant = $item->variant; 
-        
+        $variant = $item->variant;
+
         // Determine image (Variant specific image -> Product image -> Fallback)
         $imageUrl = null;
-        if (!empty($product->image_urls) && is_array($product->image_urls)) {
-             $firstImage = $product->image_urls[0] ?? null;
-             if ($firstImage) {
-                 $imageUrl = $firstImage['thumbnail'] ?? $firstImage['url'] ?? null;
-             }
+        if ($product && ! empty($product->image_urls) && is_array($product->image_urls)) {
+            $firstImage = $product->image_urls[0] ?? null;
+            if ($firstImage) {
+                $imageUrl = $firstImage['thumbnail'] ?? $firstImage['url'] ?? null;
+            }
         }
 
         // Determine stock
-        $stock = $variant ? $variant->stock_quantity : 100; // Default to available if generic product
+        $stock = $variant ? ($variant->stock_quantity ?? 0) : 100; // Default to available if generic product
 
         return new self(
             id: $item->id,
-            productId: $product->id,
-            productName: $product->name,
-            variantName: $variant?->display_name,
+            productId: $product ? $product->id : 0,
+            productName: $product ? $product->name : 'Unknown Product',
+            variantName: $variant ? $variant->display_name : null,
             imageUrl: $imageUrl,
-            pointsCost: $variant?->effective_points_cost ?? $product->points_cost,
+            pointsCost: $variant ? ($variant->effective_points_cost ?? 0) : ($product ? $product->points_cost : 0),
             isInStock: $stock > 0,
             addedAt: $item->created_at->toIso8601String()
         );

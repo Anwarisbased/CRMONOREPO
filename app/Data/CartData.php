@@ -4,7 +4,6 @@ namespace App\Data;
 
 use App\Exceptions\DataTransformationException;
 use Spatie\LaravelData\Attributes\MapName;
-use Spatie\LaravelData\Attributes\Validation;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\Mappers\SnakeCaseMapper;
 
@@ -12,28 +11,24 @@ use Spatie\LaravelData\Mappers\SnakeCaseMapper;
 class CartData extends Data
 {
     /**
-     * @param CartItemData[] $items
+     * @param  CartItemData[]  $items
      */
     public function __construct(
-        #[Validation(['integer', 'min:0'])]
         public int $id,
         #[MapName('total_points')]
-        #[Validation(['integer', 'min:0'])]
         public int $totalPoints,
         #[MapName('item_count')]
-        #[Validation(['integer', 'min:0'])]
         public int $itemCount,
-        #[Validation(['array'])]
         public array $items,
-    ) {
-    }
+    ) {}
 
     public static function fromModel(\App\Models\Cart $cart): self
     {
         try {
             $cartItems = $cart->items->map(function ($item) {
+                /** @var \App\Models\CartItem $item */
                 return CartItemData::fromModel($item);
-            })->toArray();
+            })->toArray(); // Convert to array as needed
 
             return new self(
                 id: $cart->id,

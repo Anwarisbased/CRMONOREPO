@@ -22,11 +22,7 @@ class DashboardController extends Controller
     public function __invoke(Request $request)
     {
         $dashboardDataArray = $this->dashboardService->getDashboardData($request->user());
-        return new DashboardData(
-            user: $dashboardDataArray['user'],
-            rankProgress: $dashboardDataArray['rank_progress'],
-            engagementMetrics: $dashboardDataArray['engagement_metrics'],
-            recentActivity: $dashboardDataArray['recent_activity']
-        );
+        
+        return DashboardData::fromArray($dashboardDataArray);
     }
 }

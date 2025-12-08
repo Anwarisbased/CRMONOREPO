@@ -21,8 +21,7 @@ class UpdateUserRankBenefits implements ShouldQueue
      */
     public function __construct(
         public User $user
-    ) {
-    }
+    ) {}
 
     /**
      * Execute the job.
@@ -33,13 +32,13 @@ class UpdateUserRankBenefits implements ShouldQueue
         // For example, setting special permissions, discounts, etc.
         // This is a placeholder implementation - actual logic would be specific to business requirements
         $user = $this->user;
-        
+
         // Log the rank benefits update
         \Log::info('Updating rank benefits for user', [
             'user_id' => $user->id,
             'rank' => $user->current_rank_key ?? 'N/A',
         ]);
-        
+
         // Here you would implement specific rank-based benefits
         // Examples:
         // - Update user permissions

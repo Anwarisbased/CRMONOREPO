@@ -2,19 +2,16 @@
 
 namespace App\Services;
 
-use App\Models\User;
-use App\Models\Campaign;
-use App\Models\ActionLog;
 use App\Data\Campaign\CampaignProgressData;
 use App\Data\Campaign\CampaignStepData;
+use App\Models\ActionLog;
+use App\Models\Campaign;
+use App\Models\User;
 
 class CampaignService
 {
     /**
      * Get the progress of the active scan campaign for the given user
-     * 
-     * @param User $user
-     * @return CampaignProgressData|null
      */
     public function getActiveScanCampaignProgress(User $user): ?CampaignProgressData
     {
@@ -29,7 +26,7 @@ class CampaignService
             }])
             ->first();
 
-        if (!$campaign) {
+        if (! $campaign) {
             return null;
         }
 
@@ -57,7 +54,7 @@ class CampaignService
                 $prevThreshold = $steps[$index - 1]->trigger_count_threshold;
             }
 
-            $isCurrent = !$isCompleted && ($userScanCount >= $prevThreshold);
+            $isCurrent = ! $isCompleted && ($userScanCount >= $prevThreshold);
 
             // Set status
             $status = 'locked';

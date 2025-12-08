@@ -2,16 +2,14 @@
 
 namespace App\Services;
 
-use App\Models\RuleAction;
 use App\Jobs\UnlockAchievement;
-use Illuminate\Support\Facades\Queue;
+use App\Models\RuleAction;
 
 class RuleActionService
 {
     public function __construct(
         private EconomyService $economyService
-    ) {
-    }
+    ) {}
 
     /**
      * Execute a rule action with the given context
@@ -28,7 +26,7 @@ class RuleActionService
             case 'apply_temp_multiplier':
                 $this->executeApplyTempMultiplier($action, $context);
                 break;
-            // Add more cases as needed
+                // Add more cases as needed
             default:
                 // Log unknown action types
                 \Log::warning("Unknown rule action: {$action->action}");
@@ -41,17 +39,17 @@ class RuleActionService
      */
     private function executeGrantPoints(RuleAction $action, array $context): void
     {
-        $parameters = $action->parameters ?? [];
+        $parameters = (array) ($action->parameters ?? []);
         $points = $parameters['amount'] ?? 0;
         $description = $parameters['description'] ?? 'Rule Engine Bonus';
-        
+
         // Get user from context
         $user = $context['user'] ?? null;
-        
-        if (!$user || $points <= 0) {
+
+        if (! $user || $points <= 0) {
             return;
         }
-        
+
         // Grant points to user
         $this->economyService->grantPoints($user, $points, $description);
     }
@@ -61,16 +59,16 @@ class RuleActionService
      */
     private function executeUnlockAchievement(RuleAction $action, array $context): void
     {
-        $parameters = $action->parameters ?? [];
+        $parameters = (array) ($action->parameters ?? []);
         $achievementKey = $parameters['achievement_key'] ?? null;
-        
+
         // Get user from context
         $user = $context['user'] ?? null;
-        
-        if (!$user || !$achievementKey) {
+
+        if (! $user || ! $achievementKey) {
             return;
         }
-        
+
         // Dispatch a job to unlock the achievement
         UnlockAchievement::dispatch($user, $achievementKey);
     }
@@ -80,17 +78,17 @@ class RuleActionService
      */
     private function executeApplyTempMultiplier(RuleAction $action, array $context): void
     {
-        $parameters = $action->parameters ?? [];
+        $parameters = (array) ($action->parameters ?? []);
         $multiplier = $parameters['multiplier'] ?? 1;
         $duration = $parameters['duration_seconds'] ?? 3600; // Default to 1 hour
-        
+
         // Get user from context
         $user = $context['user'] ?? null;
-        
-        if (!$user || $multiplier <= 0) {
+
+        if (! $user || $multiplier <= 0) {
             return;
         }
-        
+
         // Store the temporary multiplier in Redis with TTL
         \Cache::put("temp_multiplier_{$user->id}", $multiplier, $duration);
     }

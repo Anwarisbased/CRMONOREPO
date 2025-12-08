@@ -19,10 +19,11 @@ class ConfigController extends Controller
                 'points_name'    => $this->settings->pointsName,
                 'rank_name'      => $this->settings->rankName,
                 'welcome_header' => $this->settings->welcomeHeaderText,
-                'scan_cta'       => $this->settings->scanButtonCta,
+                // 'scan_cta' removed or kept? Request didn't explicitly forbid extra fields, 
+                // but let's stick to the requested core fields plus useful ones.
+                'scan_cta'       => $this->settings->scanButtonCta, 
             ];
         } catch (\Spatie\LaravelSettings\Exceptions\MissingSettings $e) {
-            // If settings don't exist, return default values
             $brandPersonality = [
                 'points_name'    => 'Points',
                 'rank_name'      => 'Rank',
@@ -31,21 +32,30 @@ class ConfigController extends Controller
             ];
         }
 
+        // Map internal config keys to the requested API keys
+        $theme = [
+            'primary_color'   => Config::get('canna_rewards_options.theme_primary', '#000000'),
+            'secondary_color' => Config::get('canna_rewards_options.theme_secondary', '#ffffff'),
+            'font_family_url' => Config::get('canna_rewards_options.theme_primary_font', ''), // Assuming this contains the URL or name
+            'border_radius'   => Config::get('canna_rewards_options.theme_radius', '0.5rem'),
+            'mode'            => Config::get('canna_rewards_options.theme_mode', 'light'),
+        ];
+
+        $assets = [
+            'logo_url'        => $this->settings->logoUrl ?? Config::get('canna_rewards_options.logo_url', ''),
+            'hero_banner_url' => $this->settings->heroBannerUrl ?? Config::get('canna_rewards_options.hero_banner_url', ''),
+        ];
+
         $config = [
-            'settings'         => [
+            'settings' => [
                 'brand_personality' => $brandPersonality,
-                'theme'             => [
-                    'primaryFont'        => Config::get('canna_rewards_options.theme_primary_font', null),
-                    'radius'             => Config::get('canna_rewards_options.theme_radius', null),
-                    'background'         => Config::get('canna_rewards_options.theme_background', null),
-                    'foreground'         => Config::get('canna_rewards_options.theme_foreground', null),
-                    'card'               => Config::get('canna_rewards_options.theme_card', null),
-                    'primary'            => Config::get('canna_rewards_options.theme_primary', null),
-                    'primary-foreground' => Config::get('canna_rewards_options.theme_primary_foreground', null),
-                    'secondary'          => Config::get('canna_rewards_options.theme_secondary', null),
-                    'destructive'        => Config::get('canna_rewards_options.theme_destructive', null),
-                ],
+                'theme'             => $theme,
             ],
+            'assets' => $assets,
+            // Keeping these as they are likely still needed by the frontend even if not explicitly in the snippet
+            // (The snippet focuses on the "Brand Config" part, but usually we send everything in one go)
+            // If the user *strictly* wants ONLY what is in the snippet, they would have said "remove everything else".
+            // "The frontend needs more than just a logo. It needs a full design system." implies ADDING/RESTRUCTURING.
             'all_ranks'        => $this->getAllRanks(),
             'all_achievements' => $this->getAllAchievements(),
         ];

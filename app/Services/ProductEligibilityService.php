@@ -2,26 +2,33 @@
 
 namespace App\Services;
 
-use App\Domain\MetaKeys;
-use App\Models\Product;
-use App\Models\User;
 use App\Models\ActionLog;
-use Illuminate\Support\Facades\Config;
+use App\Models\RewardItem;
+use App\Models\User;
+use App\Settings\GeneralSettings;
 
 class ProductEligibilityService
 {
     protected $economyService;
+
     protected $rankService;
+
+    protected $settings;
+
+    // Memoization cache to prevent N+1 queries
+    private array $userScanCounts = [];
 
     public function __construct(
         EconomyService $economyService,
-        RankService $rankService
+        RankService $rankService,
+        GeneralSettings $settings
     ) {
         $this->economyService = $economyService;
         $this->rankService = $rankService;
+        $this->settings = $settings;
     }
 
-    public function checkEligibility(User $user, Product $product): array
+    public function checkEligibility(User $user, RewardItem $rewardItem): array
     {
         $eligibility = [
             'is_eligible' => true,
@@ -30,81 +37,98 @@ class ProductEligibilityService
         ];
 
         // Check if user can afford the product
-        if (!$this->canAfford($user, $product)) {
+        if (! $this->canAfford($user, $rewardItem)) {
             $eligibility['is_eligible'] = false;
             $eligibility['reasons'][] = 'insufficient_points';
         }
 
         // Check rank requirements
-        if (!$this->meetsRankRequirement($user, $product)) {
+        if (! $this->meetsRankRequirement($user, $rewardItem)) {
             $eligibility['is_eligible'] = false;
             $eligibility['reasons'][] = 'rank_requirement_not_met';
         }
 
         // Check if eligible for free claim (welcome gift or referral gift)
-        $eligibility['eligible_for_free_claim'] = $this->isEligibleForFreeClaim($user, $product);
+        $eligibility['eligible_for_free_claim'] = $this->isEligibleForFreeClaim($user, $rewardItem);
 
         return $eligibility;
     }
 
-    protected function canAfford(User $user, Product $product): bool
+    protected function canAfford(User $user, RewardItem $rewardItem): bool
     {
-        // Get the authoritative points balance from the user model and meta
-        $userMeta = $user->meta ?: [];
-        $userPoints = (int) ($userMeta[MetaKeys::POINTS_BALANCE] ?? $user->points_balance ?? 0);
-        
+        $cost = $rewardItem->points_cost;
+
+        // Check if this is eligible for free claim (welcome gift or referral gift)
+        if ($this->isEligibleForFreeClaim($user, $rewardItem)) {
+            // Allow free claims regardless of cost
+            return true;
+        }
+
+        // For non-free claims, treat null or 0 as unaffordable/not-for-sale via standard redemption
+        // This prevents exploits where users redeem placeholder/draft products with no price
+        if ($cost === null || $cost <= 0) {
+            return false;
+        }
+
+        // Get the authoritative points balance from the user model
+        $userPoints = (int) $user->points_balance;
+
         // Debug logging to see what values are being compared
         \Log::info('ProductEligibilityService.canAfford', [
             'user_id' => $user->id,
             'user_points_balance' => $userPoints,
-            'product_points_cost' => $product->points_cost,
-            'can_afford' => $userPoints >= $product->points_cost
+            'product_points_cost' => $cost,
+            'can_afford' => $userPoints >= $cost,
         ]);
-        
+
         // Check using the authoritative source
-        return $userPoints >= $product->points_cost;
+        return $userPoints >= $cost;
     }
 
-    protected function meetsRankRequirement(User $user, Product $product): bool
+    protected function meetsRankRequirement(User $user, RewardItem $rewardItem): bool
     {
-        if (empty($product->required_rank_key)) {
+        if (empty($rewardItem->required_rank_key)) {
             return true;
         }
 
         // Use the method that works with User model
         $userRank = $this->rankService->determineRankForUser($user);
-        $requiredRank = $this->rankService->getRankByKey($product->required_rank_key);
+        $requiredRank = $this->rankService->getRankByKey($rewardItem->required_rank_key);
 
-        if (!$requiredRank) {
+        if (! $requiredRank) {
             return true; // Invalid rank requirement
         }
 
         // If we have both ranks, compare their points required
         if ($userRank && $requiredRank) {
             // Compare the points required for the ranks
-            // A user 'meets' a rank requirement if their current rank has 
+            // A user 'meets' a rank requirement if their current rank has
             // at least as many points required as the required rank
             $userRankPointsRequired = $userRank->points_required ?? 0;
-            return $userRankPointsRequired >= $requiredRank->pointsRequired->toInt();
+
+            return $userRankPointsRequired >= $requiredRank->pointsRequired;
         }
-        
+
         return false;
     }
 
-    protected function isEligibleForFreeClaim(User $user, Product $product): bool
+    protected function isEligibleForFreeClaim(User $user, RewardItem $rewardItem): bool
     {
-        // Check if this is a welcome gift or referral gift
-        $welcomeGiftId = Config::get('cannarewards.welcome_gift_product_id');
-        $referralGiftId = Config::get('cannarewards.referral_sign_up_gift_id');
+        // Use GeneralSettings instead of Config::get
+        $welcomeGiftId = $this->settings->welcomeRewardProductId;
+        $referralGiftId = $this->settings->referralSignupGiftId;
 
-        if ($product->id !== $welcomeGiftId && $product->id !== $referralGiftId) {
+        if ($rewardItem->id !== $welcomeGiftId && $rewardItem->id !== $referralGiftId) {
             return false;
         }
 
-        // Check if user has scanned 0 or 1 products (eligible for free claim)
-        $scanCount = ActionLog::where('user_id', $user->id)
-            ->where('action_type', 'scan')
-            ->count();
-        return $scanCount <= 1;
+        // Memoize scan count to prevent N+1 queries
+        if (! isset($this->userScanCounts[$user->id])) {
+            $this->userScanCounts[$user->id] = ActionLog::where('user_id', $user->id)
+                ->where('action_type', 'scan')
+                ->count();
+        }
+
+        return $this->userScanCounts[$user->id] <= 1;
     }
 }

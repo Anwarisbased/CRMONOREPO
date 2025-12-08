@@ -2,8 +2,8 @@
 
 namespace App\Events;
 
-use App\Models\User;
 use App\Models\Rank;
+use App\Models\User;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
@@ -18,6 +18,5 @@ class UserRankChanged
     public function __construct(
         public User $user,
         public Rank $newRank
-    ) {
-    }
+    ) {}
 }

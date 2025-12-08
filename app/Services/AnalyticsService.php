@@ -2,20 +2,11 @@
 
 namespace App\Services;
 
-use App\Models\User;
 use App\Models\ActionLog;
-use Illuminate\Support\Facades\DB;
+use App\Models\User;
 
 class AnalyticsService
 {
-    private AchievementService $achievementService;
-
-    public function __construct(
-        AchievementService $achievementService
-    ) {
-        $this->achievementService = $achievementService;
-    }
-
     /**
      * Calculate engagement metrics for a user
      */
@@ -40,8 +31,8 @@ class AnalyticsService
             ->orderBy('created_at', 'desc')
             ->first();
 
-        $daysSinceLastScan = $lastScanLog ? 
-            now()->diffInDays($lastScanLog->created_at) : 
+        $daysSinceLastScan = $lastScanLog ?
+            now()->diffInDays($lastScanLog->created_at) :
             null;
 
         return [

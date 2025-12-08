@@ -2,12 +2,11 @@
 
 namespace App\Jobs;
 
-use App\Models\User;
 use App\Models\Rank;
+use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
-use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 
@@ -24,8 +23,7 @@ class NotifyRankChange implements ShouldQueue
     public function __construct(
         public User $user,
         public Rank $newRank
-    ) {
-    }
+    ) {}
 
     /**
      * Execute the job.
@@ -45,7 +43,7 @@ class NotifyRankChange implements ShouldQueue
 
         // In a real implementation, you would send a notification like:
         // $user->notify(new RankUpgradedNotification($newRank));
-        
+
         // For now, we'll just log the event
         \Log::info("Rank change notification sent to user {$user->id}. New rank: {$newRank->name}");
     }

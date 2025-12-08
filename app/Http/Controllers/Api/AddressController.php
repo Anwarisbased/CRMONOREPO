@@ -24,42 +24,40 @@ class AddressController extends Controller
      */
     public function index(Request $request)
     {
-        $addresses = $this->addressService->getUserAddresses($request->user());
-        
-        return AddressData::collect($addresses);
+        // Returns Collection (JSON Array)
+        return AddressData::collect(
+            $this->addressService->getUserAddresses($request->user())
+        );
     }
 
-    /**
-     * Store a newly created address in storage.
-     */
     public function store(StoreAddressRequest $request)
     {
-        $address = $this->addressService->createAddress($request->user(), $request->validated());
+        $address = $this->addressService->createAddress(
+            $request->user(), 
+            $request->validated()
+        );
         
-        return response()->json(AddressData::fromModel($address), 201);
+        // Returns Object
+        return AddressData::from($address);
     }
 
-    /**
-     * Update the specified address in storage.
-     */
     public function update(StoreAddressRequest $request, UserAddress $address)
     {
         Gate::authorize('update', $address);
         
-        $updated = $this->addressService->updateAddress($request->user(), $address, $request->validated());
+        $updated = $this->addressService->updateAddress(
+            $request->user(), 
+            $address, 
+            $request->validated()
+        );
         
-        return AddressData::fromModel($updated);
+        return AddressData::from($updated);
     }
 
-    /**
-     * Remove the specified address from storage.
-     */
     public function destroy(Request $request, UserAddress $address)
     {
         Gate::authorize('delete', $address);
-        
         $this->addressService->deleteAddress($request->user(), $address);
-        
-        return response()->json(['success' => true, 'message' => 'Address deleted successfully'], 200);
+        return response()->noContent(); // Standard 204
     }
 }

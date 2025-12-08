@@ -1,4 +1,4 @@
-FROM php:8.2-cli
+FROM php:8.3-cli
 
 # Install system deps for composer & sqlite
 RUN apt-get update \
@@ -9,7 +9,7 @@ RUN apt-get update \
        libzip-dev \
        libsqlite3-dev \
        sqlite3 \
-    && docker-php-ext-install pdo pdo_sqlite \
+    && docker-php-ext-install pdo pdo_sqlite pdo_mysql \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Composer

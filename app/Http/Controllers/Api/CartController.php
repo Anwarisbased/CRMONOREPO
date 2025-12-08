@@ -18,52 +18,43 @@ class CartController extends Controller
      */
     public function index(Request $request)
     {
-        $cart = $this->cartService->getActiveCart($request->user());
-        
-        return CartData::fromModel($cart);
+        return CartData::from(
+            $this->cartService->getActiveCart($request->user())
+        );
     }
 
-    /**
-     * Add an item to the user's cart
-     */
     public function store(AddToCartRequest $request)
     {
-        try {
-            $productId = $request->input('product_id');
-            $variantId = $request->input('variant_id');
-            $quantity = $request->input('quantity', 1);
+        // Exceptions (InsufficientStock) are handled by Laravel's global handler 
+        // or we can catch them here if we want specific 422 formatting.
+        // Ideally, let the global handler return the error JSON.
+        
+        $cart = $this->cartService->addItem(
+            $request->user(), 
+            $request->input('product_id'), 
+            $request->input('variant_id'), 
+            $request->input('quantity', 1)
+        );
 
-            $cart = $this->cartService->addItem($request->user(), $productId, $variantId, $quantity);
-
-            return CartData::fromModel($cart);
-        } catch (InsufficientStockException $e) {
-            return response()->json(['error' => $e->getMessage()], 400);
-        }
+        return CartData::from($cart);
     }
 
-    /**
-     * Update an item's quantity in the cart
-     */
     public function update(Request $request, int $itemId)
     {
-        $request->validate([
-            'quantity' => ['required', 'integer', 'min:0']
-        ]);
-
-        $quantity = $request->input('quantity');
+        $request->validate(['quantity' => 'required|integer|min:0']);
         
-        $cart = $this->cartService->updateItemQuantity($request->user(), $itemId, $quantity);
+        $cart = $this->cartService->updateItemQuantity(
+            $request->user(), 
+            $itemId, 
+            $request->input('quantity')
+        );
         
-        return CartData::fromModel($cart);
+        return CartData::from($cart);
     }
 
-    /**
-     * Remove an item from the cart
-     */
     public function destroy(Request $request, int $itemId)
     {
         $cart = $this->cartService->removeItem($request->user(), $itemId);
-        
-        return CartData::fromModel($cart);
+        return CartData::from($cart);
     }
 }

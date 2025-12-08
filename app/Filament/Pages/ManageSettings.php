@@ -2,11 +2,11 @@
 
 namespace App\Filament\Pages;
 
+use App\Models\RewardItem;
 use App\Settings\GeneralSettings;
 use Filament\Forms;
 use Filament\Forms\Form;
-use Filament\Pages\SettingsPage;
-use App\Models\Product; // <-- Import Product model
+use Filament\Pages\SettingsPage; // <-- Import RewardItem model
 
 class ManageSettings extends SettingsPage
 {
@@ -31,13 +31,14 @@ class ManageSettings extends SettingsPage
                             ->email(),
                         Forms\Components\Select::make('welcomeRewardProductId')
                             ->label('First Scan Reward Product')
-                            ->options(Product::all()->pluck('name', 'id'))
+                            ->options(RewardItem::query()->active()->limit(100)->pluck('name', 'id'))
+                            ->getSearchResultsUsing(fn (string $search) => RewardItem::query()->active()->where('name', 'like', "%{$search}%")->limit(50)->pluck('name', 'id'))
                             ->searchable()
                             ->nullable()
                             ->helperText("Select the product offered for a user's first scan."),
                         Forms\Components\Select::make('referralSignupGiftId')
                             ->label('Referral Sign-up Gift')
-                            ->options(Product::all()->pluck('name', 'id'))
+                            ->options(RewardItem::all()->pluck('name', 'id'))
                             ->searchable()
                             ->nullable()
                             ->helperText('Select the gift for new users who sign up via referral.'),
@@ -62,30 +63,30 @@ class ManageSettings extends SettingsPage
                     ]),
             ]);
     }
-    
+
     public function save(): void
     {
         // Get the form data
         $formData = $this->form->getState();
-        
+
         // Get the settings instance to access group info
         $settingsInstance = app(static::$settings);
-        
+
         // Get current settings values to preserve non-form fields
         $currentData = $settingsInstance->toArray();
-        
+
         // Merge form data with current data
         $mergedData = array_merge($currentData, $formData);
-        
+
         // Get the repository and update the properties payload directly
         $repository = $settingsInstance->getRepository();
-        
+
         // Update the properties for this settings class's group
         $repository->updatePropertiesPayload(
             $settingsInstance->group(),
             [static::$settings => $mergedData]
         );
-        
+
         $this->getSavedNotification()?->send();
     }
 }

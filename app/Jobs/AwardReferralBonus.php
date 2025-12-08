@@ -15,7 +15,9 @@ class AwardReferralBonus implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public User $referrer;
+
     public User $invitee;
+
     public int $points;
 
     public function __construct(User $referrer, User $invitee, int $points)

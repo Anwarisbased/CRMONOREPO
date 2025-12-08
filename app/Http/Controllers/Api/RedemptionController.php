@@ -21,16 +21,18 @@ class RedemptionController extends Controller
     {
         $user = $request->user();
         $productId = $request->input('product_id');
+        $variantId = $request->input('variant_id');
         $shippingDetails = $request->input('shipping_details');
         
         // Debug logging
         \Log::info('RedemptionController.redeem', [
             'user_id' => $user->id,
             'product_id' => $productId,
+            'variant_id' => $variantId,
             'user_points_balance' => $user->points_balance
         ]);
 
-        $order = $this->redemptionService->processRedemption($user, $productId, $shippingDetails);
+        $order = $this->redemptionService->processRedemption($user, $productId, $shippingDetails, $variantId);
 
         // Return the newly created order wrapped in an OrderData object
         return OrderData::from($order);

@@ -2,8 +2,8 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
 use App\Settings\GeneralSettings;
+use Illuminate\Console\Command;
 
 class InitializeSettingsCommand extends Command
 {
@@ -27,11 +27,11 @@ class InitializeSettingsCommand extends Command
     public function handle(): int
     {
         $this->info('Initializing application settings...');
-        
+
         try {
             // Create new settings instance and save defaults
             $settings = app(GeneralSettings::class);
-            
+
             // Set default values explicitly
             $settings->frontendUrl = config('app.url', 'http://localhost');
             $settings->supportEmail = 'support@example.com';
@@ -42,13 +42,15 @@ class InitializeSettingsCommand extends Command
             $settings->rankName = 'Rank';
             $settings->welcomeHeaderText = 'Welcome, {firstName}';
             $settings->scanButtonCta = 'Scan Product';
-            
+
             $settings->save();
-            
+
             $this->info('Settings initialized successfully!');
+
             return 0; // Success
         } catch (\Exception $e) {
-            $this->error('Error initializing settings: ' . $e->getMessage());
+            $this->error('Error initializing settings: '.$e->getMessage());
+
             return 1; // Error
         }
     }

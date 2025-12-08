@@ -22,7 +22,7 @@ class ProcessReferralConversionListener implements ShouldQueue
     {
         // Directly access the user from the event
         $user = $event->user;
-        
+
         if ($user) {
             // Process the referral conversion when a referred user makes their first scan
             $this->referralService->processConversion($user);

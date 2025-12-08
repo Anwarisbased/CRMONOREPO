@@ -12,15 +12,16 @@ class AppServiceProvider extends ServiceProvider
     {
         // Most services will use Laravel's automatic dependency injection
         // Only register services that need special handling
-        
+
         // Register services that have complex constructors
         $this->app->singleton(EconomyService::class, function ($app) {
             return new EconomyService(
                 $app->make(\App\Services\RankService::class),
-                $app->make(\App\Services\ContextBuilderService::class)
+                $app->make(\App\Services\ContextBuilderService::class),
+                $app->make(\App\Services\ActionLogService::class)
             );
         });
-        
+
         $this->app->singleton(UserService::class, function ($app) {
             return new UserService(
                 [], // Empty policy_map for now
@@ -30,10 +31,12 @@ class AppServiceProvider extends ServiceProvider
                 $app->make(\App\Services\ReferralService::class),
                 $app->make(\App\Settings\GeneralSettings::class),
                 $app->make(\App\Services\ActionLogService::class),
-                $app->make(\App\Repositories\RegistrationTokenRepository::class)
+                $app->make(\App\Repositories\RegistrationTokenRepository::class),
+                $app->make(\App\Services\EconomyService::class),
+                $app->make(\App\Services\AddressService::class)
             );
         });
-        
+
         // DataCachingService can be auto-resolved by Laravel's container
     }
 
@@ -41,7 +44,7 @@ class AppServiceProvider extends ServiceProvider
     {
         // Event listeners are registered via EventServiceProvider
         // This approach uses Laravel's native event system
-        
+
         // Horizon Authorization (only if Horizon is installed)
         if (class_exists(\Laravel\Horizon\Horizon::class)) {
             \Laravel\Horizon\Horizon::auth(function ($request) {

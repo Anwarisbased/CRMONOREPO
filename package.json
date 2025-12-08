@@ -5,7 +5,8 @@
     "scripts": {
         "dev:php": "php artisan serve --host=127.0.0.1",
         "dev:vite": "vite",
-        "build": "vite build"
+        "build": "vite build",
+        "lint": "php artisan config:clear && phpstan analyse"
     },
     "devDependencies": {
         "axios": "^1.7.2",

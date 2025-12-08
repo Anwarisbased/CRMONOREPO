@@ -22,9 +22,10 @@ class CatalogFilterRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'type' => ['nullable', 'string', 'in:reward,good'],
             'category_id' => ['nullable', 'integer', 'exists:product_categories,id'],
             'category_slug' => ['nullable', 'string', 'exists:product_categories,slug'],
-            'sort_by' => ['nullable', 'string', 'in:created_at,updated_at,sort_order,name,points_cost,points_award'],
+            'sort_by' => ['nullable', 'string', 'in:created_at,updated_at,sort_order,name,points_cost,points_award,points_awarded,msrp_cents'],
             'sort_direction' => ['nullable', 'string', 'in:asc,desc'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
             'page' => ['nullable', 'integer', 'min:1'],

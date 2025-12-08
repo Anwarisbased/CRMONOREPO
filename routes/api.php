@@ -29,6 +29,7 @@ Route::prefix('v1')->group(function () {
     Route::post('/unauthenticated/claim', [ClaimController::class, 'processUnauthenticatedClaim']);
 
     // Catalog routes
+    Route::get('/catalog', [CatalogController::class, 'index']);
     Route::get('/catalog/products', [CatalogController::class, 'index']);
     Route::get('/catalog/products/{id}', [CatalogController::class, 'show']);
     Route::get('/catalog/products/{id}/legacy', [CatalogController::class, 'getProduct']);
@@ -62,6 +63,7 @@ Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
     Route::post('/auth/logout', [AuthController::class, 'logout']);
 
     // Session & Profile
+    Route::get('/user', [SessionController::class, 'getSessionData']);
     Route::get('/users/me/session', [SessionController::class, 'getSessionData']);
 
     Route::get('/users/me/profile', [ProfileController::class, 'getProfile']);
@@ -85,14 +87,16 @@ Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
     Route::get('/users/me/rank', [RankController::class, 'getMyRank']);
     Route::get('/users/{id}/rank', [RankController::class, 'getUserRank']);
 
-    // Actions
-    Route::post('/actions/claim', [ClaimController::class, 'processClaim']);
-    Route::post('/actions/redeem', [App\Http\Controllers\Api\RedemptionController::class, 'redeem']);
+    // Actions (Rate Limited to prevent double-tap crashes)
+    Route::middleware(['throttle:10,1'])->group(function () {
+        Route::post('/actions/claim', [ClaimController::class, 'processClaim']);
+        Route::post('/actions/redeem', [App\Http\Controllers\Api\RedemptionController::class, 'redeem']);
+        Route::post('/users/me/referrals/process', [ReferralController::class, 'processReferral']);
+    });
 
     // Referrals
     Route::get('/users/me/referrals', [ReferralController::class, 'getMyReferrals']);
     Route::post('/referrals/{referral}/nudge', [ReferralController::class, 'nudgeReferral'])->name('referrals.nudge');
-    Route::post('/users/me/referrals/process', [ReferralController::class, 'processReferral']);
 
     // Orders
     Route::get('/orders', [App\Http\Controllers\Api\OrderController::class, 'index']);

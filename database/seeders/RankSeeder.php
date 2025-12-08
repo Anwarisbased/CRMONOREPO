@@ -2,48 +2,46 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use App\Models\Rank;
 
 class RankSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
-        // Create default ranks
-        Rank::updateOrCreate([
-            'key' => 'bronze',
-        ], [
-            'name' => 'Bronze Member',
-            'points_required' => 0,
-            'point_multiplier' => 1.0,
-        ]);
+        $ranks = [
+            [
+                'name' => 'Member',
+                'key' => 'member',
+                'points_required' => 0,
+                'point_multiplier' => 1.0,
+                'description' => 'Welcome to the club.',
+            ],
+            [
+                'name' => 'Bronze',
+                'key' => 'bronze',
+                'points_required' => 1000,
+                'point_multiplier' => 1.1,
+                'description' => 'You are getting serious.',
+            ],
+            [
+                'name' => 'Silver',
+                'key' => 'silver',
+                'points_required' => 2500,
+                'point_multiplier' => 1.25,
+                'description' => 'A true connoisseur.',
+            ],
+            [
+                'name' => 'Gold',
+                'key' => 'gold',
+                'points_required' => 5000,
+                'point_multiplier' => 1.5,
+                'description' => 'Legendary status.',
+            ],
+        ];
 
-        Rank::updateOrCreate([
-            'key' => 'silver',
-        ], [
-            'name' => 'Silver Member',
-            'points_required' => 500,
-            'point_multiplier' => 1.25,
-        ]);
-
-        Rank::updateOrCreate([
-            'key' => 'gold',
-        ], [
-            'name' => 'Gold Member',
-            'points_required' => 1500,
-            'point_multiplier' => 1.5,
-        ]);
-
-        Rank::updateOrCreate([
-            'key' => 'platinum',
-        ], [
-            'name' => 'Platinum Member',
-            'points_required' => 5000,
-            'point_multiplier' => 2.0,
-        ]);
+        foreach ($ranks as $rank) {
+            Rank::updateOrCreate(['key' => $rank['key']], $rank);
+        }
     }
 }

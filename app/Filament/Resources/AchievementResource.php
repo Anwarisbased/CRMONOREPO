@@ -31,7 +31,7 @@ class AchievementResource extends Resource
                 Forms\Components\Select::make('trigger_event')->options(['first_product_scanned' => 'First Scanned', 'standard_product_scanned' => 'Standard Scanned'])->required(),
                 Forms\Components\TextInput::make('trigger_count')->numeric()->default(1)->required(),
                 Forms\Components\Toggle::make('is_active')->default(true),
-                Forms\Components\Textarea::make('conditions')->label('Conditions (JSON)')->columnSpanFull()->nullable(),
+                Forms\Components\Textarea::make('conditions')->label('Conditions (JSON)')->columnSpanFull()->nullable()->json(),
             ]);
     }
 

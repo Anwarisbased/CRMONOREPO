@@ -2,9 +2,8 @@
 
 namespace App\Data;
 
-use Spatie\LaravelData\Data;
 use Spatie\LaravelData\Attributes\MapName;
-use Spatie\LaravelData\Attributes\Validation;
+use Spatie\LaravelData\Data;
 use Spatie\LaravelData\Mappers\SnakeCaseMapper;
 
 #[MapName(SnakeCaseMapper::class)]
@@ -14,8 +13,7 @@ class ReferralStatsData extends Data
         public int $totalReferrals,
         public int $convertedReferrals,
         public float $conversionRate,
-    ) {
-    }
+    ) {}
 
     public static function fromServiceResponse(array $stats): self
     {

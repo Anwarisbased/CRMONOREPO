@@ -6,6 +6,17 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @property int $id
+ * @property int $campaign_id
+ * @property string $title
+ * @property string|null $description
+ * @property int $trigger_count_threshold
+ * @property int $points_reward
+ * @property bool $is_milestone
+ * @property \Carbon\Carbon $created_at
+ * @property \Carbon\Carbon $updated_at
+ */
 class CampaignStep extends Model
 {
     use HasFactory;

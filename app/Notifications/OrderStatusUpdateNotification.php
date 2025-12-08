@@ -26,13 +26,14 @@ class OrderStatusUpdateNotification extends Notification
 
     public function toMail($notifiable): MailMessage
     {
+        $frontendUrl = config('app.frontend_url');
         return (new MailMessage)
                     ->subject('Order Status Update - ' . $this->order->order_number)
                     ->line('Your order status has been updated!')
                     ->line('Order Number: ' . $this->order->order_number)
                     ->line('New Status: ' . $this->order->status)
-                    ->line('Status: ' . \App\Enums\OrderStatus::from($this->order->status)?->getDisplayName())
-                    ->action('View Order', url('/orders/' . $this->order->id))
+                    ->line('Status: ' . \App\Enums\OrderStatus::from($this->order->status)->getDisplayName())
+                    ->action('View Order', $frontendUrl . '/orders/' . $this->order->id)
                     ->line('Thank you for using CannaRewards!');
     }
 
@@ -42,7 +43,7 @@ class OrderStatusUpdateNotification extends Notification
             'order_id' => $this->order->id,
             'order_number' => $this->order->order_number,
             'status' => $this->order->status,
-            'status_display' => \App\Enums\OrderStatus::from($this->order->status)?->getDisplayName(),
+            'status_display' => \App\Enums\OrderStatus::from($this->order->status)->getDisplayName(),
             'message' => 'Your order status has been updated!',
         ];
     }

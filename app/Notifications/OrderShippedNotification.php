@@ -52,8 +52,9 @@ class OrderShippedNotification extends Notification implements ShouldQueue
             $mailMessage->line('Tracking Number: ' . $this->order->tracking_number);
         }
 
+        $frontendUrl = config('app.frontend_url');
         return $mailMessage
-                ->action('Track Order', url('/orders/' . $this->order->id . '/tracking'))
+                ->action('Track Order', $frontendUrl . '/orders/' . $this->order->id . '/tracking')
                 ->line('Thank you for using CannaRewards!');
     }
 

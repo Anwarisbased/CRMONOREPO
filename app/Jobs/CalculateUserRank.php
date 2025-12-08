@@ -22,8 +22,7 @@ class CalculateUserRank implements ShouldQueue
      */
     public function __construct(
         public User $user
-    ) {
-    }
+    ) {}
 
     /**
      * Execute the job.

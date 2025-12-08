@@ -3,14 +3,12 @@
 namespace App\Http\Requests\Api;
 
 use Illuminate\Foundation\Http\FormRequest;
-use App\Domain\ValueObjects\EmailAddress;
-use App\Domain\ValueObjects\PlainTextPassword;
 
 class PerformPasswordResetRequest extends FormRequest
 {
-    public function authorize(): bool 
-    { 
-        return true; 
+    public function authorize(): bool
+    {
+        return true;
     }
 
     public function rules(): array
@@ -21,19 +19,20 @@ class PerformPasswordResetRequest extends FormRequest
             'password' => ['required', 'min:8', 'confirmed'],
         ];
     }
-    
-    public function getEmail(): EmailAddress
+
+    // Primitive Getters
+    public function getEmail(): string
     {
-        return EmailAddress::fromString($this->validated()['email']);
+        return $this->validated()['email'];
     }
-    
+
     public function getToken(): string
     {
         return $this->validated()['token'];
     }
-    
-    public function getNewPassword(): PlainTextPassword
+
+    public function getNewPassword(): string
     {
-        return PlainTextPassword::fromString($this->validated()['password']);
+        return $this->validated()['password'];
     }
 }

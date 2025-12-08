@@ -33,7 +33,10 @@ class UserResource extends Resource
                             ->dehydrateStateUsing(fn ($state) => Hash::make($state))
                             ->dehydrated(fn ($state) => filled($state))
                             ->required(fn (string $context): bool => $context === 'create'),
-                        Forms\Components\Toggle::make('is_admin')->label('Is Administrator'),
+                        Forms\Components\Toggle::make('is_admin')
+                            ->label('Is Administrator')
+                            // Disable if the record being edited is the currently authenticated user
+                            ->disabled(fn ($record) => $record?->id === auth()->id()),
                     ])->columns(2),
                 
                 Forms\Components\Section::make('Rewards Data')
@@ -41,11 +44,15 @@ class UserResource extends Resource
                         Forms\Components\TextInput::make('points_balance')
                             ->label('Points Balance')
                             ->numeric()
-                            ->default(0),
+                            ->default(0)
+                            ->disabled()
+                            ->dehydrated(false),
                         Forms\Components\TextInput::make('lifetime_points')
                             ->label('Lifetime Points')
                             ->numeric()
-                            ->default(0),
+                            ->default(0)
+                            ->disabled()
+                            ->dehydrated(false),
                         Forms\Components\Select::make('current_rank_key')
                             ->label('Current Rank')
                             ->options(\App\Models\Rank::all()->pluck('name', 'key')->toArray())
@@ -65,14 +72,14 @@ class UserResource extends Resource
             ->columns([
                 Tables\Columns\TextColumn::make('name')->searchable()->sortable(),
                 Tables\Columns\TextColumn::make('email')->searchable(),
-                Tables\Columns\TextColumn::make('meta._canna_points_balance')->label('Points')->sortable(),
-                Tables\Columns\TextColumn::make('meta._canna_current_rank_key')->label('Rank')->sortable(),
+                Tables\Columns\TextColumn::make('points_balance')->label('Points')->sortable(),
+                Tables\Columns\TextColumn::make('current_rank_key')->label('Rank')->sortable(),
                 Tables\Columns\IconColumn::make('is_admin')->boolean(),
                 Tables\Columns\TextColumn::make('created_at')->dateTime()->sortable(),
             ])
             ->filters([
                 Tables\Filters\TernaryFilter::make('is_admin'),
-                Tables\Filters\SelectFilter::make('meta._canna_current_rank_key')
+                Tables\Filters\SelectFilter::make('current_rank_key')
                     ->label('Rank')
                     ->options(\App\Models\Rank::all()->pluck('key', 'key')->toArray()),
             ])
@@ -81,46 +88,18 @@ class UserResource extends Resource
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make(),
+                    Tables\Actions\DeleteBulkAction::make()
+                        ->action(function ($records) {
+                            // Use the anonymization job to prevent email lockout on re-registration
+                            foreach ($records as $record) {
+                                \App\Jobs\AnonymizeAndSoftDeleteUser::dispatch($record->id);
+                            }
+                        }),
                 ]),
             ]);
     }
 
-    public static function mutateFormDataBeforeCreate(array $data): array
-    {
-        // Transform form fields to meta structure for creation
-        $meta = [
-            '_canna_points_balance' => $data['points_balance'] ?? 0,
-            '_canna_lifetime_points' => $data['lifetime_points'] ?? 0,
-            '_canna_current_rank_key' => $data['current_rank_key'] ?? null,
-            '_canna_referral_code' => $data['referral_code'] ?? null,
-        ];
-        
-        $data['meta'] = $meta;
-        
-        // Remove the form fields as they're now in meta
-        unset($data['points_balance'], $data['lifetime_points'], $data['current_rank_key'], $data['referral_code']);
-        
-        return $data;
-    }
-    
-    public static function mutateFormDataBeforeSave(array $data): array
-    {
-        // Transform form fields to meta structure for saving
-        $meta = [
-            '_canna_points_balance' => $data['points_balance'] ?? 0,
-            '_canna_lifetime_points' => $data['lifetime_points'] ?? 0,
-            '_canna_current_rank_key' => $data['current_rank_key'] ?? null,
-            '_canna_referral_code' => $data['referral_code'] ?? null,
-        ];
-        
-        $data['meta'] = $meta;
-        
-        // Remove the form fields as they're now in meta
-        unset($data['points_balance'], $data['lifetime_points'], $data['current_rank_key'], $data['referral_code']);
-        
-        return $data;
-    }
+
 
     public static function getPages(): array
     {

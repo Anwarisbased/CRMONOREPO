@@ -4,8 +4,6 @@ namespace App\Listeners;
 
 use App\Events\FirstProductScanned;
 use App\Services\FirstScanBonusService;
-use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Queue\InteractsWithQueue;
 
 class FirstScanBonusListener
 {

@@ -2,24 +2,19 @@
 
 namespace App\Data\Catalog;
 
-use Spatie\LaravelData\Data;
 use Spatie\LaravelData\Attributes\MapName;
-use Spatie\LaravelData\Attributes\Validation;
+use Spatie\LaravelData\Data;
 use Spatie\LaravelData\Mappers\SnakeCaseMapper;
 
 #[MapName(SnakeCaseMapper::class)]
 class EligibilityData extends Data
 {
     public function __construct(
-        #[Validation(['boolean'])]
         public bool $isEligible,
-        #[Validation(['array'])]
         public array $reasons,
-        #[Validation(['boolean'])]
         public bool $eligibleForFreeClaim,
-    ) {
-    }
-    
+    ) {}
+
     public static function fromArray(array $data): self
     {
         try {
@@ -46,12 +41,12 @@ class EligibilityData extends Data
             if (is_array($eligibilityData)) {
                 return self::fromArray($eligibilityData);
             }
-            
+
             // If it's already an instance of EligibilityData, return it
             if ($eligibilityData instanceof self) {
                 return $eligibilityData;
             }
-            
+
             // If it's null, return a default instance
             if ($eligibilityData === null) {
                 return new self(
@@ -60,7 +55,7 @@ class EligibilityData extends Data
                     eligibleForFreeClaim: false
                 );
             }
-            
+
             // Default return
             return new self(
                 isEligible: false,
