@@ -60,6 +60,11 @@ class TenantUser extends Authenticatable
     {
         return DB::transaction(function () use ($code) {
 
+            // Check if code is already used before processing
+            if ($code->is_used) {
+                throw new \Exception('This code has already been used.');
+            }
+
             // 1. Mark Code Used
             $code->update([
                 'is_used' => true,
