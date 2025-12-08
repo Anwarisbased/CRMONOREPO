@@ -27,8 +27,7 @@ final class UserService
 {
     public function __construct(
         private RegistrationTokenRepository $tokenRepository,
-        private AddressService $addressService,
-        private ScanService $scanService
+        private AddressService $addressService
     ) {}
 
     /**
@@ -300,9 +299,14 @@ final class UserService
                 $data['referralCode'] ?? null
             );
 
-            // Process Claim using ScanService
+            // Process Claim using new approach - we need to handle the claim code
+            // This might involve finding the reward code and processing it with the new scan method
             try {
-                $this->scanService->processScan($user, $tokenRecord->claim_code);
+                $rewardCode = \App\Models\RewardCode::where('code', $tokenRecord->claim_code)->first();
+                if ($rewardCode) {
+                    // Use the new scan method on the user model
+                    $user->scan($rewardCode);
+                }
             } catch (\Throwable $e) {
                 Log::warning('Failed to process claim code after registration: '.$e->getMessage());
             }

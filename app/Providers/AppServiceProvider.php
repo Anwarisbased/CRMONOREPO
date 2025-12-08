@@ -15,8 +15,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(UserService::class, function ($app) {
             return new UserService(
                 $app->make(\App\Repositories\RegistrationTokenRepository::class),
-                $app->make(\App\Services\AddressService::class),
-                $app->make(\App\Services\ScanService::class)
+                $app->make(\App\Services\AddressService::class)
             );
         });
 

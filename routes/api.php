@@ -92,6 +92,7 @@ Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
         Route::post('/actions/claim', [ClaimController::class, 'processClaim']);
         Route::post('/actions/redeem', [App\Http\Controllers\Api\RedemptionController::class, 'redeem']);
         Route::post('/users/me/referrals/process', [ReferralController::class, 'processReferral']);
+        Route::post('/scan', [App\Http\Controllers\Api\ScanController::class, 'store']);
     });
 
     // Referrals
