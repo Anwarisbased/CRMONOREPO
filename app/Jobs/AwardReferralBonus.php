@@ -2,8 +2,7 @@
 
 namespace App\Jobs;
 
-use App\Models\User;
-use App\Services\EconomyService;
+use App\Models\TenantUser;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -14,24 +13,23 @@ class AwardReferralBonus implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public User $referrer;
+    public TenantUser $referrer;
 
-    public User $invitee;
+    public TenantUser $invitee;
 
     public int $points;
 
-    public function __construct(User $referrer, User $invitee, int $points)
+    public function __construct(TenantUser $referrer, TenantUser $invitee, int $points)
     {
         $this->referrer = $referrer;
         $this->invitee = $invitee;
         $this->points = $points;
     }
 
-    public function handle(EconomyService $economyService): void
+    public function handle(): void
     {
-        // Grant the bonus points to the referrer
-        $economyService->grantPoints(
-            $this->referrer,
+        // Grant the bonus points to the referrer using HasPoints trait
+        $this->referrer->grantPoints(
             $this->points,
             "Referral bonus for {$this->invitee->email}"
         );

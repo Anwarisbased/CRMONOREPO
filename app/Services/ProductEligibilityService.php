@@ -4,13 +4,11 @@ namespace App\Services;
 
 use App\Models\ActionLog;
 use App\Models\RewardItem;
-use App\Models\User;
+use App\Models\TenantUser;
 use App\Settings\GeneralSettings;
 
 class ProductEligibilityService
 {
-    protected $economyService;
-
     protected $rankService;
 
     protected $settings;
@@ -19,16 +17,14 @@ class ProductEligibilityService
     private array $userScanCounts = [];
 
     public function __construct(
-        EconomyService $economyService,
         RankService $rankService,
         GeneralSettings $settings
     ) {
-        $this->economyService = $economyService;
         $this->rankService = $rankService;
         $this->settings = $settings;
     }
 
-    public function checkEligibility(User $user, RewardItem $rewardItem): array
+    public function checkEligibility(TenantUser $user, RewardItem $rewardItem): array
     {
         $eligibility = [
             'is_eligible' => true,
@@ -54,7 +50,7 @@ class ProductEligibilityService
         return $eligibility;
     }
 
-    protected function canAfford(User $user, RewardItem $rewardItem): bool
+    protected function canAfford(TenantUser $user, RewardItem $rewardItem): bool
     {
         $cost = $rewardItem->points_cost;
 
@@ -85,13 +81,13 @@ class ProductEligibilityService
         return $userPoints >= $cost;
     }
 
-    protected function meetsRankRequirement(User $user, RewardItem $rewardItem): bool
+    protected function meetsRankRequirement(TenantUser $user, RewardItem $rewardItem): bool
     {
         if (empty($rewardItem->required_rank_key)) {
             return true;
         }
 
-        // Use the method that works with User model
+        // Use the method that works with TenantUser model
         $userRank = $this->rankService->determineRankForUser($user);
         $requiredRank = $this->rankService->getRankByKey($rewardItem->required_rank_key);
 
@@ -112,7 +108,7 @@ class ProductEligibilityService
         return false;
     }
 
-    protected function isEligibleForFreeClaim(User $user, RewardItem $rewardItem): bool
+    protected function isEligibleForFreeClaim(TenantUser $user, RewardItem $rewardItem): bool
     {
         // Use GeneralSettings instead of Config::get
         $welcomeGiftId = $this->settings->welcomeRewardProductId;

@@ -4,10 +4,9 @@ namespace App\Jobs;
 
 use App\Events\AchievementUnlocked;
 use App\Models\Achievement;
-use App\Models\User;
+use App\Models\TenantUser;
 use App\Models\UserAchievement;
 use App\Notifications\AchievementUnlockedNotification;
-use App\Services\EconomyService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -18,17 +17,17 @@ class UnlockAchievement implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public User $user;
+    public TenantUser $user;
 
     public Achievement $achievement;
 
-    public function __construct(User $user, Achievement $achievement)
+    public function __construct(TenantUser $user, Achievement $achievement)
     {
         $this->user = $user;
         $this->achievement = $achievement;
     }
 
-    public function handle(EconomyService $economyService): void
+    public function handle(): void
     {
         // Find the user achievement record
         $userAchievement = UserAchievement::where('user_id', $this->user->id)
@@ -47,8 +46,7 @@ class UnlockAchievement implements ShouldQueue
 
         // Grant points if there are any to grant
         if ($this->achievement->points_reward > 0) {
-            $economyService->grantPoints(
-                $this->user,
+            $this->user->grantPoints(
                 $this->achievement->points_reward,
                 "Achievement: {$this->achievement->title}"
             );

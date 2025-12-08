@@ -3,7 +3,6 @@
 namespace App\Providers;
 
 use Illuminate\Support\ServiceProvider;
-use App\Services\EconomyService;
 use App\Services\UserService;
 
 class AppServiceProvider extends ServiceProvider
@@ -13,31 +12,16 @@ class AppServiceProvider extends ServiceProvider
         // Most services will use Laravel's automatic dependency injection
         // Only register services that need special handling
 
-        // Register services that have complex constructors
-        $this->app->singleton(EconomyService::class, function ($app) {
-            return new EconomyService(
-                $app->make(\App\Services\RankService::class),
-                $app->make(\App\Services\ContextBuilderService::class),
-                $app->make(\App\Services\ActionLogService::class)
-            );
-        });
-
         $this->app->singleton(UserService::class, function ($app) {
             return new UserService(
-                [], // Empty policy_map for now
-                $app->make(\App\Services\RankService::class),
-                $app->make(\App\Services\DataCachingService::class),
-                $app->make(\App\Services\CDPService::class),
-                $app->make(\App\Services\ReferralService::class),
-                $app->make(\App\Settings\GeneralSettings::class),
-                $app->make(\App\Services\ActionLogService::class),
                 $app->make(\App\Repositories\RegistrationTokenRepository::class),
-                $app->make(\App\Services\EconomyService::class),
-                $app->make(\App\Services\AddressService::class)
+                $app->make(\App\Services\AddressService::class),
+                $app->make(\App\Services\ScanService::class)
             );
         });
 
-        // DataCachingService can be auto-resolved by Laravel's container
+        // DataCachingService and EconomyService have been purged
+        // Their functionality has been moved to TenantUser model via HasPoints trait
     }
 
     public function boot(): void

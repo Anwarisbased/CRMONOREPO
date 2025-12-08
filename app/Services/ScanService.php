@@ -2,14 +2,13 @@
 
 namespace App\Services;
 
-use App\Data\ScanResultData;
 use App\Enums\ActionType;
 use App\Events\FirstProductScanned;
 // use App\Models\Product;
 use App\Events\StandardProductScanned;
 use App\Models\ActionLog;
 use App\Models\RewardCode as RewardCodeModel;
-use App\Models\User;
+use App\Models\TenantUser;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Validation\ValidationException;
@@ -17,12 +16,11 @@ use Illuminate\Validation\ValidationException;
 class ScanService
 {
     public function __construct(
-        private EconomyService $economyService,
         private FirstScanBonusService $firstScanBonusService,
         private ReferralService $referralService
     ) {}
 
-    public function processScan(User $user, string $code): ScanResultData
+    public function processScan(TenantUser $user, string $code)
     {
         return DB::transaction(function () use ($user, $code) {
             // 1. Validate Code (Locking Row)
@@ -73,8 +71,8 @@ class ScanService
             } else {
                 // STANDARD SCAN PATH
                 // A. Grant Points
-                $this->economyService->grantPoints($user, $basePoints, 'Product Scan: '.$commercialGood->name);
-                $pointsEarned = $this->economyService->calculateAwardedPoints($user, $basePoints);
+                $user->grantPoints($basePoints, 'Product Scan: ' . $commercialGood->name);
+                $pointsEarned = $basePoints; // With trait, points awarded equals basePoints
             }
 
             // 6. Log the Action (Audit Trail)
@@ -95,14 +93,15 @@ class ScanService
                 Event::dispatch(new StandardProductScanned($user, $commercialGood, $basePoints));
             }
 
-            return ScanResultData::make(
-                $rewardCode,
-                $pointsEarned,
-                $user->fresh()->points_balance, // Get fresh balance after transaction
-                !empty($rewardCode->batch_id),
-                false,
-                'Scan successful'
-            );
+            // Return array data since ScanResultData was deleted
+            return [
+                'reward_code' => $rewardCode,
+                'points_earned' => $pointsEarned,
+                'new_balance' => $user->refresh()->points_balance, // Get fresh balance after transaction
+                'is_batch' => !empty($rewardCode->batch_id),
+                'success' => true,
+                'message' => 'Scan successful'
+            ];
         });
     }
 }

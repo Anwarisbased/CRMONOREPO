@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Resources\TenantUserResource;
 use App\Services\UserService;
 use Illuminate\Http\Request;
 use App\Http\Requests\Api\UpdateProfileRequest;
@@ -20,12 +21,11 @@ class ProfileController extends Controller
 
     public function getProfile(Request $request)
     {
-        // Use the service to get rich data (addresses, stats, etc)
-        // Pass primitive int
-        $profileData = $this->userService->get_full_profile_data($request->user()->id);
+        // Use the service to get user data, then transform with resource
+        $user = $this->userService->get_full_profile_data($request->user()->id);
 
         return response()->json([
-            'data' => $profileData
+            'data' => new TenantUserResource($user)
         ], 200);
     }
 

@@ -6,7 +6,7 @@ use App\Events\ReferralConverted;
 use App\Events\ReferralInviteeSignedUp;
 use App\Jobs\AwardReferralBonus;
 use App\Models\Referral;
-use App\Models\User;
+use App\Models\TenantUser;
 use App\Settings\GeneralSettings;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -22,7 +22,6 @@ Handles Nudging (Communication)
 class ReferralService
 {
     public function __construct(
-        private EconomyService $economyService,
         private GeneralSettings $settings
     ) {}
 
@@ -30,7 +29,7 @@ class ReferralService
      * Centralized entry point for when a new user is created.
      * Handles both code generation and linking in one cohesive flow.
      */
-    public function handleNewUser(User $user, ?string $referralCodeUsed): void
+    public function handleNewUser(TenantUser $user, ?string $referralCodeUsed): void
     {
         // 1. Every user gets their own code immediately
         $this->generateReferralCodeForUser($user);
@@ -40,7 +39,7 @@ class ReferralService
         }
     }
 
-    public function generateReferralCodeForUser(User $user): string
+    public function generateReferralCodeForUser(TenantUser $user): string
     {
         if ($user->referral_code) {
             return $user->referral_code;
@@ -51,14 +50,14 @@ class ReferralService
 
         // Simple retry logic for uniqueness
         $attempts = 0;
-        while (User::where('referral_code', $code)->exists() && $attempts < 10) {
+        while (TenantUser::where('referral_code', $code)->exists() && $attempts < 10) {
             $suffix = Str::upper(Str::random(4));
             $code = $baseCode.$suffix;
             $attempts++;
         }
 
         // Fallback for extreme collision cases
-        if (User::where('referral_code', $code)->exists()) {
+        if (TenantUser::where('referral_code', $code)->exists()) {
             $code = $baseCode.Str::upper(Str::random(2)).time();
         }
 
@@ -66,10 +65,10 @@ class ReferralService
         return $code;
     }
 
-    public function establishReferralLink(User $invitee, string $referralCodeUsed): void
+    public function establishReferralLink(TenantUser $invitee, string $referralCodeUsed): void
     {
         if ($invitee->referral_code === $referralCodeUsed) return;
-        $referrer = User::where('referral_code', $referralCodeUsed)->first();
+        $referrer = TenantUser::where('referral_code', $referralCodeUsed)->first();
 
         // Validate referrer exists and isn't the invitee
         if (! $referrer || $referrer->id === $invitee->id) {
@@ -128,7 +127,7 @@ class ReferralService
 
     public function get_user_referral_data(int $userId): array
     {
-        $user = User::find($userId);
+        $user = TenantUser::find($userId);
         if (! $user) return [];
         $referrals = \App\Models\Referral::where('referrer_user_id', $user->id)->get();
 

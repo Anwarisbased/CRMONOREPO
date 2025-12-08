@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Services\UserService;
+use App\Http\Resources\TenantUserResource;
 use Illuminate\Http\Request;
 
 /**
@@ -22,15 +22,8 @@ class SessionController extends Controller
 {
     public function getSessionData(Request $request)
     {
-        $userService = app(UserService::class);
-        $userId = $request->user()->id;
-
-        // Gets the final Data object directly from the service
-        // Pass primitive int
-        $sessionData = $userService->get_user_session_data($userId);
-
-        // Return it directly. Spatie/laravel-data handles the JSON response.
-        return $sessionData;
+        // One line. Idiomatic.
+        return new TenantUserResource($request->user());
     }
 
     public function logout(Request $request)

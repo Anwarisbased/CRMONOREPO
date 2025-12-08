@@ -2,14 +2,13 @@
 
 namespace App\Services;
 
-use App\Data\OrderData;
 use App\Enums\OrderStatus;
 use App\Events\OrderStatusChanged;
+use App\Http\Resources\OrderResource;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\RewardItem;
-use App\Models\User;
-use Illuminate\Support\Collection;
+use App\Models\TenantUser;
 use Illuminate\Support\Facades\DB;
 
 class OrderService
@@ -19,13 +18,13 @@ class OrderService
     /**
      * Creates an order from a reward item redemption.
      *
-     * @param  User  $user  The user making the redemption
+     * @param  TenantUser  $user  The user making the redemption
      * @param  RewardItem  $rewardItem  The reward item being redeemed
      * @param  array  $shippingDetails  Shipping details for the order
      * @param  \App\Models\ProductVariant|null  $variant  The product variant (if applicable)
      * @return Order The newly created order
      */
-    public function createOrderFromRedemption(User $user, RewardItem $rewardItem, array $shippingDetails, ?\App\Models\ProductVariant $variant = null): Order
+    public function createOrderFromRedemption(TenantUser $user, RewardItem $rewardItem, array $shippingDetails, ?\App\Models\ProductVariant $variant = null): Order
     {
         return DB::transaction(function () use ($user, $rewardItem, $shippingDetails, $variant) {
             // Get default address for fallback
@@ -116,9 +115,8 @@ class OrderService
             // Check status AFTER lock to prevent double refunds
             if ($newStatus === OrderStatus::CANCELLED && $oldStatus !== OrderStatus::CANCELLED) {
                 if ($order->points_cost > 0 && $order->user) {
-                    // Refund points to user
-                    app(\App\Services\EconomyService::class)->grantPoints(
-                        $order->user,
+                    // Refund points to user using HasPoints trait
+                    $order->user->grantPoints(
                         $order->points_cost,
                         "Refund for Order #{$order->order_number}"
                     );
@@ -156,11 +154,11 @@ class OrderService
     /**
      * Gets user orders with pagination.
      *
-     * @param  \App\Models\User  $user  The user whose orders to retrieve
+     * @param  \App\Models\TenantUser  $user  The user whose orders to retrieve
      * @param  int  $limit  The maximum number of orders to return per page (default 50)
      * @return \Illuminate\Contracts\Pagination\LengthAwarePaginator The paginated orders
      */
-    public function getUserOrders(User $user, int $limit = 50): \Illuminate\Contracts\Pagination\LengthAwarePaginator
+    public function getUserOrders(TenantUser $user, int $limit = 50): \Illuminate\Contracts\Pagination\LengthAwarePaginator
     {
         return Order::redemptions()
             ->byUser($user)
@@ -169,7 +167,7 @@ class OrderService
             ->paginate($limit);
     }
 
-    public function getOrderDetails(User $user, int $orderId): Order
+    public function getOrderDetails(TenantUser $user, int $orderId): Order
     {
         $order = Order::redemptions()
             ->byUser($user)
@@ -180,64 +178,33 @@ class OrderService
     }
 
     /**
-     * Gets the details of a specific order for a user as an OrderData object.
+     * Gets the details of a specific order for a user.
      *
-     * @param  \App\Models\User  $user  The user whose order to retrieve
+     * @param  \App\Models\TenantUser  $user  The user whose order to retrieve
      * @param  int  $orderId  The ID of the order to retrieve
-     * @return \App\Data\OrderData The order details as a data object
+     * @return Order The order model
      *
      * @throws \Illuminate\Database\Eloquent\ModelNotFoundException If order is not found
      */
-    public function getOrderDetailsData(User $user, int $orderId): OrderData
+    public function getOrderDetailsData(TenantUser $user, int $orderId): Order
     {
-        $order = $this->getOrderDetails($user, $orderId);
-
-        return OrderData::fromModel($order);
+        return $this->getOrderDetails($user, $orderId);
     }
 
     /**
-     * Gets user orders as OrderData objects.
+     * Gets user orders.
      *
-     * @param  \App\Models\User  $user  The user whose orders to retrieve
+     * @param  \App\Models\TenantUser  $user  The user whose orders to retrieve
      * @param  int  $limit  The maximum number of orders to return (default 50)
-     * @return \Illuminate\Support\Collection The collection of order data objects
+     * @return \Illuminate\Support\Collection The collection of order models
      */
-    public function getUserOrdersData(User $user, int $limit = 50): \Illuminate\Support\Collection
+    public function getUserOrdersData(TenantUser $user, int $limit = 50): \Illuminate\Support\Collection
     {
-        $orders = Order::where('user_id', $user->id)
+        return Order::where('user_id', $user->id)
             ->where('is_canna_redemption', true)
             ->with('items.product') // Load the related items and products
             ->orderBy('created_at', 'desc')
             ->limit($limit)
             ->get();
-
-        $formatted_orders = [];
-        foreach ($orders as $order) {
-            // Get the first (and typically only) item to get image URL and name
-            $firstItem = $order->items->first();
-            $product = $firstItem ? $firstItem->product : null;
-            $image_url = $product ? $product->get_image() : '/images/placeholder.png';
-            $product_name = $firstItem ? $firstItem->product_name : 'Unknown Product';
-
-            // Create a simplified OrderData object with the required fields
-            $orderData = new \App\Data\OrderData(
-                id: $order->id,
-                orderNumber: $order->order_number,
-                status: $order->status->value,
-                statusDisplay: ucfirst($order->status->value),
-                pointsCost: $order->points_cost,
-                items: [['product_name' => $product_name]],
-                trackingNumber: $order->tracking_number,
-                shippedAt: $order->shipped_at,
-                deliveredAt: $order->delivered_at,
-                createdAt: $order->created_at->format('Y-m-d'),
-                updatedAt: $order->updated_at,
-                isCannaRedemption: $order->is_canna_redemption,
-            );
-
-            $formatted_orders[] = $orderData;
-        }
-
-        return collect($formatted_orders);
     }
 }

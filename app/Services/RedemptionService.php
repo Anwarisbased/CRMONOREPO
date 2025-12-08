@@ -6,7 +6,7 @@ use App\Enums\ActionType;
 // use App\Models\Product;
 use App\Events\RewardRedeemed;
 use App\Models\Order;
-use App\Models\User;
+use App\Models\TenantUser;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -15,8 +15,6 @@ use Illuminate\Support\Facades\DB;
  */
 class RedemptionService
 {
-    protected $economyService;
-
     protected $productEligibilityService;
 
     protected $orderService;
@@ -26,13 +24,11 @@ class RedemptionService
     protected $mailer;
 
     public function __construct(
-        EconomyService $economyService,
         \App\Services\ProductEligibilityService $productEligibilityService,
         OrderService $orderService,
         ActionLogService $actionLogService,
         \Illuminate\Contracts\Mail\Mailer $mailer
     ) {
-        $this->economyService = $economyService;
         $this->productEligibilityService = $productEligibilityService;
         $this->orderService = $orderService;
         $this->actionLogService = $actionLogService;
@@ -42,7 +38,7 @@ class RedemptionService
     /**
      * Process a product redemption for a user.
      *
-     * @param  \App\Models\User  $user  The user making the redemption
+     * @param  \App\Models\TenantUser  $user  The user making the redemption
      * @param  int  $productId  The ID of the product being redeemed
      * @param  array|null  $shippingDetails  Shipping details for the order. If null, will use user's default.
      * @param  int|null  $variantId  The ID of the product variant being redeemed (if applicable)
@@ -51,7 +47,7 @@ class RedemptionService
      * @throws \Illuminate\Database\Eloquent\ModelNotFoundException If the product is not found
      * @throws \Exception If user is not eligible for redemption
      */
-    public function processRedemption(User $user, int $rewardItemId, ?array $shippingDetails, ?int $variantId = null, bool $skipEligibility = false): Order
+    public function processRedemption(TenantUser $user, int $rewardItemId, ?array $shippingDetails, ?int $variantId = null, bool $skipEligibility = false): Order
     {
         // Validation: Shipping Details
         if ($shippingDetails === null) {
@@ -77,7 +73,7 @@ class RedemptionService
         return DB::transaction(function () use ($user, $rewardItemId, $shippingDetails, $variantId, $skipEligibility) {
 
             // 1. LOCK USER (Prevent spending points they don't have)
-            $user = User::where('id', $user->id)->lockForUpdate()->first();
+            $user = TenantUser::where('id', $user->id)->lockForUpdate()->first();
 
             // 2. LOCK REWARD ITEM (Prevent data shifting mid-transaction)
             $rewardItem = \App\Models\RewardItem::where('id', $rewardItemId)->lockForUpdate()->firstOrFail();
@@ -130,9 +126,8 @@ class RedemptionService
 
             // 6. DEDUCT POINTS
             if ($rewardItem->points_cost > 0) {
-                // Note: The economy service also locks the user, but since we are in a transaction
-                // and already locked the user above, this is safe.
-                $this->economyService->deductPoints($user, $rewardItem->points_cost, "Redeemed: {$rewardItem->name}");
+                // Use the HasPoints trait directly
+                $user->deductPoints($rewardItem->points_cost, "Redeemed: {$rewardItem->name}");
             }
 
             // 7. LOGGING

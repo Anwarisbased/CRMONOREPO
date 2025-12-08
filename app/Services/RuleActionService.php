@@ -7,9 +7,9 @@ use App\Models\RuleAction;
 
 class RuleActionService
 {
-    public function __construct(
-        private EconomyService $economyService
-    ) {}
+    public function __construct()
+    {
+    }
 
     /**
      * Execute a rule action with the given context
@@ -50,8 +50,8 @@ class RuleActionService
             return;
         }
 
-        // Grant points to user
-        $this->economyService->grantPoints($user, $points, $description);
+        // Grant points to user using HasPoints trait
+        $user->grantPoints($points, $description);
     }
 
     /**

@@ -21,14 +21,13 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 /**
  * User Service
  * Refactored: Primitives only, no Value Objects.
+ * Updated: Removed deleted dependencies (DataCachingService, EconomyService).
  */
 final class UserService
 {
     public function __construct(
-        private DataCachingService $dataCachingService,
         private RegistrationTokenRepository $tokenRepository,
         private AddressService $addressService,
-        private EconomyService $economyService,
         private ScanService $scanService
     ) {}
 
@@ -71,19 +70,14 @@ final class UserService
         return $user;
     }
 
-    public function get_user_session_data(int $userId): \App\Data\SessionData
+    public function get_user_session_data(int $userId)
     {
-        $cacheKey = \App\Data\SessionData::class;
-        $cached = $this->dataCachingService->get($cacheKey, $userId);
-        if ($cached) return $cached;
         $user = TenantUser::find($userId);
         if (!$user) throw new Exception("User not found");
-        $sessionData = \App\Data\SessionData::fromModel($user, $user->defaultAddress ?? null);
-        $this->dataCachingService->put($cacheKey, $userId, $sessionData, 60);
-        return $sessionData;
+        return $user;
     }
 
-    public function get_current_user_session_data(): \App\Data\SessionData
+    public function get_current_user_session_data()
     {
         $current_user = auth()->user();
         if (! $current_user) {
@@ -93,13 +87,13 @@ final class UserService
         return $this->get_user_session_data($current_user->id);
     }
 
-    public function get_full_profile_data(int $userId): \App\Data\ProfileData
+    public function get_full_profile_data(int $userId)
     {
         $user = TenantUser::find($userId);
-        return \App\Data\ProfileData::fromModel($user);
+        return $user;
     }
 
-    public function get_current_user_full_profile_data(): \App\Data\ProfileData
+    public function get_current_user_full_profile_data()
     {
         $current_user = auth()->user();
         if (! $current_user) {
@@ -109,28 +103,17 @@ final class UserService
         return $this->get_full_profile_data($current_user->id);
     }
 
-    public function getUserData(int $userId): ?\App\Data\UserData
+    public function getUserData(int $userId)
     {
-        // Try to get from cache first
-        $cached = $this->dataCachingService->get(\App\Data\UserData::class, $userId);
-        if ($cached) {
-            return $cached;
-        }
-
         $user = TenantUser::find($userId);
         if (! $user) {
             return null;
         }
 
-        $userData = \App\Data\UserData::fromModel($user);
-
-        // Cache for 1 hour
-        $this->dataCachingService->put(\App\Data\UserData::class, $userId, $userData, 60);
-
-        return $userData;
+        return $user;
     }
 
-    public function get_current_user_data(): ?\App\Data\UserData
+    public function get_current_user_data()
     {
         $current_user = auth()->user();
         if (! $current_user) {
@@ -140,14 +123,8 @@ final class UserService
         return $this->getUserData($current_user->id);
     }
 
-    public function get_user_dashboard_data(int $userId): \App\Data\DashboardData
+    public function get_user_dashboard_data(int $userId)
     {
-        // Try to get from cache first
-        $cached = $this->dataCachingService->get(\App\Data\DashboardData::class, $userId);
-        if ($cached) {
-            return $cached;
-        }
-
         $user = TenantUser::find($userId);
         $lifetimePoints = 0;
 
@@ -155,12 +132,9 @@ final class UserService
             $lifetimePoints = (int) $user->lifetime_points;
         }
 
-        // Need to provide full dashboard data structure to DashboardData
-        // We need to fetch additional data to construct DashboardData
-        $user = TenantUser::find($userId);
         $rankService = app(\App\Services\RankService::class);
 
-        $dashboardData = \App\Data\DashboardData::fromArray([
+        return [
             'user' => [
                 'id' => $user->id,
                 'email' => $user->email,
@@ -171,12 +145,7 @@ final class UserService
             'rank_progress' => $rankService->getRankProgressForApi($user),
             'engagement_metrics' => [], // Placeholder - fill in actual engagement metrics
             'recent_activity' => [], // Placeholder - fill in actual recent activities
-        ]);
-
-        // Cache for 30 minutes
-        $this->dataCachingService->put(\App\Data\DashboardData::class, $userId, $dashboardData, 30);
-
-        return $dashboardData;
+        ];
     }
 
     public function request_password_reset(string $email): void

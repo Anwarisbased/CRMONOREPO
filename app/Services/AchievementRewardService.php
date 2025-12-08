@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\Models\User;
+use App\Models\TenantUser;
 
 /**
  * Achievement Reward Service
@@ -10,11 +10,8 @@ use App\Models\User;
  */
 class AchievementRewardService
 {
-    private EconomyService $economyService;
-
-    public function __construct(EconomyService $economyService)
+    public function __construct()
     {
-        $this->economyService = $economyService;
     }
 
     public function grantReward(int $userId, int $pointsReward, string $reason): void
@@ -24,14 +21,12 @@ class AchievementRewardService
         }
 
         // Get the user model
-        $user = User::find($userId);
+        $user = TenantUser::find($userId);
         if (! $user) {
             return; // User not found
         }
 
-        // Use the EconomyService to properly grant points
-        // The description should reflect that this is from an achievement
-        // Pass the points reward as base points so that rank multiplier is applied
-        $this->economyService->grantPoints($user, $pointsReward, $reason);
+        // Use the HasPoints trait to grant points directly
+        $user->grantPoints($pointsReward, $reason);
     }
 }

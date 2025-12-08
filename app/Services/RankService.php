@@ -2,12 +2,11 @@
 
 namespace App\Services;
 
-use App\Data\RankData;
 use App\Events\UserRankChanged;
 use App\Jobs\NotifyRankChange;
 use App\Jobs\UpdateUserRankBenefits;
 use App\Models\Rank;
-use App\Models\User;
+use App\Models\TenantUser;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -27,9 +26,9 @@ class RankService
     }
 
     /**
-     * Get the full RankData for a specific rank key.
+     * Get the full Rank model for a specific rank key.
      */
-    public function getRankByKey(string $rankKey): ?RankData
+    public function getRankByKey(string $rankKey): ?Rank
     {
         $ranks = $this->getRankStructure();
         foreach ($ranks as $rank) {
@@ -54,7 +53,7 @@ class RankService
      * Get user's rank from Eloquent model (for direct model usage)
      * This is an alias for determineRankForUser for backward compatibility
      */
-    public function getUserRankFromModel(User $user): ?Rank
+    public function getUserRankFromModel(TenantUser $user): ?Rank
     {
         return $this->determineRankForUser($user);
     }
@@ -64,7 +63,7 @@ class RankService
      */
     public function getUserLifetimePoints(int $userId): int
     {
-        $user = User::find($userId);
+        $user = TenantUser::find($userId);
         if (! $user) {
             return 0;
         }
@@ -77,7 +76,7 @@ class RankService
      * Get user's lifetime points from Eloquent model
      * This method operates on Eloquent models only (not value objects)
      */
-    public function getUserLifetimePointsFromModel(\App\Models\User $user): int
+    public function getUserLifetimePointsFromModel(TenantUser $user): int
     {
         // Read exclusively from the dedicated column
         return $user->lifetime_points;
@@ -87,7 +86,7 @@ class RankService
      * Determine rank for user based on their lifetime points
      * This method operates on Eloquent models only (not value objects)
      */
-    public function determineRankForUser(User $user): Rank
+    public function determineRankForUser(TenantUser $user): Rank
     {
         $lifetimePoints = $user->lifetime_points ?? 0;
         $ranks = $this->loadRankStructureFromModel();
@@ -106,35 +105,31 @@ class RankService
             return $this->rankStructureCache;
         }
 
-        $cacheKey = 'canna_rank_structure_data_v1'; // Bumped version and name
+        $cacheKey = 'canna_rank_structure_tenant_ranks_v1'; // Updated cache key
         $cachedRanks = Cache::get($cacheKey);
 
-        // We need to ensure cached ranks are properly hydrated RankData objects
-        if (is_array($cachedRanks) && ! empty($cachedRanks) && $cachedRanks[0] instanceof RankData) {
+        // We return cached Rank models directly
+        if (is_array($cachedRanks) && ! empty($cachedRanks) && $cachedRanks[0] instanceof Rank) {
             $this->rankStructureCache = $cachedRanks;
 
             return $this->rankStructureCache;
         }
 
-        // Fetch ranks from the Eloquent model instead of using defaults
+        // Fetch ranks from the Eloquent model
         $eloquentRanks = $this->loadRankStructureFromModel();
 
-        // Convert Eloquent models to Data objects
-        $ranks = [];
+        // Return Eloquent models directly
+        $ranks = $eloquentRanks->toArray(); // Convert to array of rank data
+        $rankModels = [];
         foreach ($eloquentRanks as $eloquentRank) {
-            $ranks[] = RankData::fromModel($eloquentRank);
+            $rankModels[] = $eloquentRank; // Store Rank model instances
         }
 
-        // Ensure ranks are unique and sorted correctly (DESC order by points required)
-        $uniqueRanks = [];
-        foreach ($ranks as $rank) {
-            $uniqueRanks[$rank->key] = $rank;
-        }
-        $ranks = array_values($uniqueRanks);
-        usort($ranks, fn ($a, $b) => $b->pointsRequired <=> $a->pointsRequired);
+        // Sort ranks by points required (DESC order)
+        usort($rankModels, fn ($a, $b) => $b->points_required <=> $a->points_required);
 
-        Cache::put($cacheKey, $ranks, 12 * 60 * 60); // 12 hours in seconds
-        $this->rankStructureCache = $ranks;
+        Cache::put($cacheKey, $rankModels, 12 * 60 * 60); // 12 hours in seconds
+        $this->rankStructureCache = $rankModels;
 
         return $this->rankStructureCache;
     }
@@ -212,9 +207,9 @@ class RankService
     /**
      * Get user rank using primitive ID
      */
-    public function getUserRank(int $userId): RankData
+    public function getUserRank(int $userId): Rank
     {
-        $user = User::find($userId);
+        $user = TenantUser::find($userId);
         if (! $user) {
             // Return default rank if user not found
             $defaultRank = $this->getRankByKey('member');
@@ -222,18 +217,18 @@ class RankService
                 return $defaultRank;
             }
 
-            return new RankData(
-                key: 'member',
-                name: 'Member',
-                pointsRequired: 0,
-                pointMultiplier: 1.0
-            );
+            // Create a default member rank on-the-fly if needed
+            $defaultRank = new Rank();
+            $defaultRank->key = 'member';
+            $defaultRank->name = 'Member';
+            $defaultRank->points_required = 0;
+            $defaultRank->point_multiplier = 1.0;
+            $defaultRank->is_active = true;
+
+            return $defaultRank;
         }
 
-        $eloquentRank = $this->determineRankForUser($user);
-
-        // Convert Eloquent model to Data object
-        return RankData::fromModel($eloquentRank);
+        return $this->determineRankForUser($user);
     }
 
     /**
